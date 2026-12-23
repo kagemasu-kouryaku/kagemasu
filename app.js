@@ -1,0 +1,290 @@
+{
+// データは data/chars.json(図鑑) と data/site.json(イベント・ボス・お知らせ・更新履歴)。
+// 公開用。public.py が個人用のサイトから作る
+// 検索用。全角半角、大文字小文字、ひらがなカタカナ、アクセント記号の違いを無視する
+const norm=t=>String(t??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dlg');
+const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 文章の色付け。数値=n、上がる効果=up、下がる効果=dn、状態異常=st、固有の効果=ko、時間=tm、属性=at
+const AIL='出血|毒|挑発|気絶|業火|暗闇|スロウ|封印|魅了|睡眠|凍結|麻痺';
+const HL=new RegExp(`(?<q>「[^」]+」)|(?<tm>\\((?:\\d+秒|永続)\\))|(?<n>\\d[\\d,.・]*(?:[〜%・]*[\\d,.]+)*(?:%|万|倍|枚|個))|(?<up>アップ|(?<!SP)上昇|回復|カット|シールド)|(?<dn>ダウン|解除)|(?<at>[赤緑黄青](?=属性|\\d人|の味方|と[赤緑黄青]の))|(?<st>${AIL})`,'g');
+const hl=(t,old)=>{let o='',i=0;for(const m of String(t??'').matchAll(HL)){const [k,v]=Object.entries(m.groups).find(x=>x[1]!=null);o+=E(t.slice(i,m.index));i=m.index+v.length;
+  o+=k==='q'?`<b class="${new RegExp(`^「(${AIL})」$`).test(v)?'st':'ko'}">${E(v)}</b>`:k==='at'?`<b class="at ${v}">${v}</b>`:`<b class="${k}${(k==='n'||k==='tm')&&old&&!old.has(v)?' df':''}">${E(v)}</b>`}return o+E(String(t??'').slice(i))};
+const nums=l=>new Set(l.flatMap(t=>[...t.matchAll(HL)].map(m=>m.groups.n||m.groups.tm).filter(Boolean)));
+// ロールの印。ゲーム内と同じく剣、盾、十字
+const RI={アタッカー:'M12 0l2.500 4v10H19v3h-5.500v6h-3v-6H5v-3h4.500V4z',タンク:'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z',サポーター:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'};
+const role=x=>RI[x]?`<svg class="ri" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="${RI[x]}"/></svg>${x}`:E(x);
+const NOTE='数値は一部誤りがある可能性があります。';
+const SHEET={赤:'red',緑:'green',黄:'yellow',青:'blue'};
+const F=[['skill','スキル'],['tokugi','特技'],['tool','魔道具'],['memo','メモ']];
+let C=[],S={},byId={},db=null,owner=true,dbState='wait';
+const add={chars:{},bosses:{},rankings:{}};
+const flt={q:'',attr:new Set,role:new Set,type:new Set,newest:false};
+// 順位の資料。season=季節イベ、war=殲滅戦。rows の列: 回, 順位, ギルド番号, 名前, 討伐pt, (殲滅戦のみ)1〜3日目のpt
+const X={season:null,war:null},no={season:0,war:0},KN={season:'季節イベ',war:'殲滅戦'};
+let loaded=false,gq='',full=false,showDay=false;
+const K=()=>view()==='senmetsu'?'war':view()==='guild'?gs.kind:'season';
+const rounds=k=>k==='war'?S.wars:S.rounds;
+// 50位までしか資料がない回がある。90000台の番号は、過去の回との対応が不明なギルド
+const cut=(k,n)=>rounds(k).find(r=>r.no===n)?.cut||100,out=(k,n)=>cut(k,n)<100?`${cut(k,n)}位以内になし`:'圏外',nolink=id=>id>=90000;
+const roundText=(k,x)=>k==='war'?x.when:`${x.date.replaceAll('-','/')} ${x.event}`;
+const man=v=>v==null?'記録なし':Math.round(v/1e4).toLocaleString('ja-JP')+'万';
+const days=r=>r.length>5?[5,6,7].map(i=>`<span style="white-space:nowrap">${i-4}日目 ${man(r[i])}</span>`).join(' '):'';
+
+const face=(c,tag='span')=>{
+  if(c.img==null) return `<${tag} class="face noimg" aria-hidden="true">${E(c.name[0])}</${tag}>`;
+  const x=c.img%8,y=Math.floor(c.img/8);
+  return `<${tag} class="face" role="img" aria-label="${E(c.name)}" style="background-image:url(img/${SHEET[c.attr]}.webp);background-position:${x/7*100}% ${y/6*100}%"></${tag}>`;
+};
+const card=(c,sub)=>`<a class="c ${c.attr||''}" ${c.id?`href="#${c.id}"`:''}>${face(c)}<b>${E(c.name)}</b><span>${E(c.title)}</span>${c.attr||c.role?`<br><span class="meta">${c.attr?`<b class="at ${c.attr}">${c.attr}</b>`:''}${role(c.role)}</span>`:''}${sub?`<br><span>${E(sub)}</span>`:''}</a>`;
+const jst=(s,t=true)=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',...(t?{hour:'numeric',minute:'2-digit'}:{})}).format(new Date(s));
+const state=e=>{const n=Date.now();return e.start&&n<+new Date(e.start)?'予定':n>+new Date(e.end)?'終了':'開催中'};
+const left=e=>{const s=state(e);if(s==='終了')return'終了';const h=(new Date(s==='予定'?e.start:e.end)-Date.now())/36e5;return (s==='予定'?'開始まで':'残り')+(h>=48?Math.floor(h/24)+'日':h>=1?Math.floor(h)+'時間':'1時間未満')};
+const lc=e=>{const s=state(e);return s==='予定'?'soon':s==='終了'?'end':new Date(e.end)-Date.now()<3*864e5?'left hurry':'left'};
+const span=e=>`${e.start?jst(e.start):E(e.startText)}〜${jst(e.end)}`;
+const item=e=>`<article class="ev" id="e-${S.items.indexOf(e)}"><div class="when">${span(e)}<span class="lim ${lc(e)}">${left(e)}</span></div><div><h3>${E(e.title)}</h3><p>${hl(e.body)}</p><p class="why"><span class="pr ${e.prio}">優先度 ${e.prio}</span>${E(e.why)}</p></div></article>`;
+const sorted=l=>[...l].sort((a,b)=>new Date(a.end)-new Date(b.end));
+const list=(l,none)=>l.length?l.map(item).join(''):`<p class="dim">${none}</p>`;
+const canEdit=()=>db&&owner;
+
+// ---- サイト全体の検索 ----
+const finder=ph=>`<div class="finder"><input data-sq type="search" placeholder="${ph}" aria-label="サイト全体を検索" autocomplete="off"><div class="sres" aria-live="polite"></div></div>`;
+const search=(el,q)=>{const w=norm(q).split(/\s+/).filter(Boolean);if(!w.length){el.innerHTML='';return}
+  const ok=(...t)=>{const h=norm(t.join(' '));return w.every(x=>h.includes(x))};
+  const c=C.filter(c=>ok(c.name,c.title,c.attr,c.role));
+  const ev=[...S.items.filter(e=>ok(e.title,e.type)).map(e=>({t:e.title,d:`${e.type}、${left(e)}`,a:`data-jump="events:e-${S.items.indexOf(e)}"`})),
+    ...S.bosses.filter(b=>(b.kind!=='殲滅戦'||warLive(b))&&ok(b.event,b.kind,'ボス')).map(b=>({t:b.event,d:`ボス情報、${left(b)}`,a:`data-jump="${b.kind==='殲滅戦'?'senmetsu':'events'}:b-${b.id}"`})),
+    ...S.rounds.filter(x=>ok(x.event,'第'+x.no+'回','季節イベ')).map(x=>({t:x.event,d:`季節イベ第${x.no}回の順位、${x.date.replaceAll('-','/')}`,a:`data-round="season:${x.no}"`})),
+    ...S.wars.filter(x=>ok('殲滅戦 魔界殲滅戦争 第'+x.no+'回')).map(x=>({t:`第${x.no}回 魔界殲滅戦争`,d:`順位、${x.when}`,a:`data-round="war:${x.no}"`}))];
+  const gm=new Map;for(const k in X)for(const g of X[k]?.G.values()||[]){const h=g.names.find(n=>ok(n.name));if(h){const o=gm.get(g.id);o?o.k.push(k):gm.set(g.id,{id:g.id,k:[k],name:g.names[0].name,old:h.name})}}
+  const gl=[...gm.values()],more=(l,n)=>l.length>n?`<p class="dim">ほか${l.length-n}件。言葉を足すと絞り込めます。</p>`:'';
+  el.innerHTML=(c.length?`<h3>キャラ</h3><div class="new">${c.slice(0,6).map(x=>card(x)).join('')}</div>${c.length>6?`<button data-zukan="${E(q)}">図鑑で${c.length}体すべて見る</button>`:''}`:'')
+   +(ev.length?`<h3>イベント</h3>${ev.slice(0,6).map(x=>`<button class="hitrow" ${x.a}><span>${E(x.t)}<span class="dim">${E(x.d)}</span></span></button>`).join('')}${more(ev,6)}`:'')
+   +(gl.length?`<h3>ギルド</h3>${gl.slice(0,6).map(g=>`<button class="hitrow" data-guild="${g.id}" data-k="${g.k[0]}"><span>${E(g.name)}<span class="dim">${g.old!==g.name?`旧名「${E(g.old)}」、`:''}${g.k.map(k=>KN[k]).join('と')}の記録あり</span></span></button>`).join('')}${more(gl,6)}`:'')
+   ||`<p class="dim">見つかりませんでした。${loaded?'':'ギルドの順位はまだ読み込み中です。'}</p>`};
+const goTo=h=>{if(dlg.open)dlg.close();if(view()===h)go();else location.hash=h};
+let jump='';
+
+const tops=()=>{const el=$('#tops');if(!el)return;el.innerHTML=['season','war'].map(k=>{const x=X[k],n=rounds(k)[0];if(!x)return `<div><h3>${KN[k]}</h3><p class="dim">${loaded?'順位を読み込めませんでした。':'順位を読み込んでいます。'}</p></div>`;
+  const t=x.rows.filter(r=>r[0]===n.no&&r[1]<=3);
+  return `<div><h3>${KN[k]} 第${n.no}回</h3><p class="dim">${E(roundText(k,n))}</p><ol class="board mini">${t.map(r=>`<li>${rk(r[1])}<button class="lk" data-guild="${r[2]}" data-k="${k}">${E(r[3])}</button><div class="pt">${r[4].toLocaleString('ja-JP')}</div></li>`).join('')}</ol><a class="btn" href="#${k==='war'?'senmetsu':'season'}">過去の順位も見る</a></div>`}).join('')};
+const row=e=>`<li><button class="hitrow" data-jump="events:e-${S.items.indexOf(e)}"><span>${E(e.title)}<span class="dim">${span(e)}</span></span><b class="lim ${lc(e)}">${left(e)}</b></button></li>`;
+// トップに並べるキャラ。トップを開くたびに選び直す
+let wall=null;const pickWall=()=>{const a=C.filter(c=>c.img!=null);for(let i=0;i<12&&i<a.length;i++){const j=i+Math.floor(Math.random()*(a.length-i));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,12)};
+const newsLi=n=>`<li><time>${E(n.date)}</time>${n.url?`<a href="${E(n.url)}">${E(n.title)}</a>`:E(n.title)}</li>`;
+const home=()=>{
+  const ev=S.items.filter(e=>e.type!=='ガチャ'),live=sorted(ev.filter(e=>state(e)==='開催中')),soon=ev.filter(e=>state(e)==='予定').sort((a,b)=>new Date(a.start)-new Date(b.start)),ga=S.items.filter(e=>e.type==='ガチャ'&&state(e)==='開催中').length;
+  wall??=pickWall();
+  return `<section class="hero"><div class="wall">${wall.map(c=>`<a href="#${c.id}" title="${E(c.name)} ${E(c.title)}">${face(c)}</a>`).join('')}</div><div class="txt"><h1>カゲマス攻略サイト</h1><p>情報は${E(S.asof)}時点、時刻は日本時間です。</p>${finder('キャラ・イベント・ギルドを検索')}</div></section>
+  <section class="band"><div class="two"><div><h2>開催中のイベント</h2>${live.length?`<ul class="rows">${live.map(row).join('')}</ul>`:'<p class="dim">開催中のイベントは登録されていません。</p>'}
+  ${soon.length?`<h3 style="margin-top:28px">これから始まる</h3><ul class="rows">${soon.map(row).join('')}</ul>`:''}<div class="links"><a class="btn" href="#events">イベントの詳細とボス情報</a>${ga?`<button data-jump="events:gacha">開催中のガチャ ${ga}件</button>`:''}</div></div>
+  <div><h2>最新のギルド順位</h2><div id="tops"></div></div></div></section>
+  <section class="band field"><h2>最新キャラ</h2><div class="new">${S.newChars.map(n=>card(n.id?byId[n.id]:n,(n.soon?'近日登場。':'')+n.when)).join('')}</div><div class="links"><a class="btn" href="#chars">キャラ図鑑 ${C.length}体</a></div></section>
+  <section class="band"><div class="two"><div><h2>最新のお知らせ</h2><ul class="news">${S.news.slice(0,6).map(newsLi).join('')}</ul>${S.news.length>6?`<details><summary>以前のお知らせ</summary><ul class="news">${S.news.slice(6).map(newsLi).join('')}</ul></details>`:''}</div>
+  <div><h2>サイトの更新履歴</h2><ul class="news">${S.log.slice(0,3).map(l=>`<li><time>${E(l.date)}</time>${E(l.text)}</li>`).join('')}</ul>${S.log.length>3?`<details><summary>以前の更新</summary><ul class="news">${S.log.slice(3).map(l=>`<li><time>${E(l.date)}</time>${E(l.text)}</li>`).join('')}</ul></details>`:''}</div></div></section>`;
+};
+
+const PF={};let pfDone=false;const perfText=c=>{const p=PF[c.id];return p?(p.text??=[p.group.join(' '),...Object.values(p.names),...p.rows.flat(2)].join(' ')):''};
+const hit=()=>{const w=norm(flt.q).split(/\s+/).filter(Boolean);
+  return C.filter(c=>{if(flt.attr.size&&!flt.attr.has(c.attr)||flt.role.size&&!flt.role.has(c.role)||flt.type.size&&!flt.type.has(c.type))return false;
+    const a=add.chars[c.id]||{},t=norm([c.name,c.title,c.attr,c.role,c.point,c.use,a.skill,a.tokugi,a.tool,a.memo,perfText(c)].join(' '));return w.every(x=>t.includes(x))}).sort(flt.newest?(a,b)=>(b.date||'').localeCompare(a.date||''):()=>0)};
+const grid=()=>{const r=hit();$('#count').textContent=`${r.length}体`;$('#grid').innerHTML=r.length?r.map(c=>card(c,flt.newest?(c.date?c.date.replaceAll('-','/'):'実装日は要確認'):'')).join(''):'<p class="dim">条件に合うキャラがいません。</p>'};
+const chars=()=>`<section class="band"><div><h1>キャラ図鑑</h1><div class="zu"><div class="filters"><input id="q" type="search" placeholder="名前・種族・スキルの言葉で検索(例: 獣人 毒)" aria-label="検索" value="${E(flt.q)}"><div class="stick"><div>${['赤','緑','黄','青'].map(a=>`<button data-f="attr" data-v="${a}" class="fa ${a}" aria-pressed="${flt.attr.has(a)}">${a}</button>`).join('')}<button id="clear">解除</button></div>
+ <div>${['アタッカー','タンク','サポーター'].map(a=>`<button data-f="role" data-v="${a}" aria-pressed="${flt.role.has(a)}">${role(a)}</button>`).join('')}</div></div><details id="more" ${$('#more')?.open||flt.type.size||flt.newest||innerWidth>=1000?'open':''}><summary>排出タイプ・並べ替え</summary><div>${['恒常','フェス','イベント','コラボ','低レア','配布'].map(a=>`<button data-f="type" data-v="${a}" aria-pressed="${flt.type.has(a)}">${a}</button>`).join('')}<i></i><button id="newest" aria-pressed="${flt.newest}">実装日が新しい順</button></div></details></div><div>
+ <p class="dim" id="count" aria-live="polite" style="margin-bottom:14px"></p><div class="grid" id="grid"></div></div></div></div></section>`;
+
+// 性能。data/perf.json は {id:{order,group,rows:[項目,補足,覚醒前[],覚醒後[]|null],intro}}。totsu は選んだ凸数(-1は覚醒前後を並べる)
+let totsu=-1;
+const KC=k=>/奥義/.test(k)?'k1':/特技/.test(k)?'k2':/特殊/.test(k)?'k3':/魔道具/.test(k)?'k4':'k0';
+const perf=p=>{const at=k=>p.order.indexOf(k)+1,li=(l,o)=>`<ul>${l.map(t=>`<li>${hl(t,o)}</li>`).join('')}</ul>`,G=[];
+  for(const [k,s,x,y] of p.rows){const n=y?at(k):0,on=n&&totsu>=n;if(G.at(-1)?.k!==k)G.push({k,n:at(k)||(k==='専用魔道具'||k==='魔道具2'?at('魔道具枠'):0),h:''});
+    G.at(-1).h+=`${s?`<p class="sub">${E(s)}</p>`:''}${!y?li(x):totsu<0||!n?`<div class="ba"><div><span class="tag">覚醒前</span>${li(x)}</div><div><span class="tag on">覚醒後${n?`(${n}凸)`:'(何凸かは未確認)'}</span>${li(y,nums(x))}</div></div>`:`<span class="tag ${on?'on':''}">${on?`覚醒済み(${n}凸)`:`${n}凸で覚醒`}</span>${li(on?y:x,on?nums(x):null)}`}`}
+  return `<h2 class="ph">性能</h2>${p.intro?`<p>${E(p.intro)}</p>`:''}
+  <div class="filters tot" role="group" aria-label="凸数">${[[-1,'前後を比べる'],...[0,1,2,3,4,5].map(n=>[n,n?n+'凸':'無凸'])].map(([n,t])=>`<button data-totsu="${n}" aria-pressed="${totsu===n}">${t}</button>`).join('')}</div>
+  <ol class="ord">${p.order.map((k,i)=>`<li class="${KC(k)} ${totsu<0||totsu>i?'on':''}"><b>${i+1}凸</b> ${E(k)}</li>`).join('')}</ol>
+  <p class="legend"><b class="n">数値</b><b class="n df">覚醒で変わる数値</b><b class="up">アップ・回復・軽減</b><b class="dn">ダウン・解除</b><b class="st">状態異常</b><b class="ko">「固有の効果など」</b></p>
+  <div class="perf">${G.map(g=>`<section class="${KC(g.k)}"><h3>${E(g.k)}${p.names[g.k]?`<span class="nm">${E(p.names[g.k])}</span>`:''}</h3>${g.h}</section>`).join('')}</div>
+  ${(t=>{const l=Object.entries(S.effects).filter(([k])=>t.includes('「'+k));return l.length?`<h3 style="margin:24px 0 8px">効果の説明</h3><dl class="eff">${l.map(([k,v])=>`<div><dt class="${new RegExp(`^(${AIL})$`).test(k)?'st':'ko'}">${E(k)}</dt><dd>${E(v)}</dd></div>`).join('')}</dl>`:''})(p.rows.flat(3).join(' '))}
+  <p class="dim" style="margin-top:14px">スキルLv10、魔道具Lv5のときの数値です。${NOTE}</p>`};
+const detail=c=>{const a=add.chars[c.id]||{};
+  const row=([k,l])=>a[k]?`<dt>${l}</dt><dd>${E(a[k])}</dd>`:'',P=PF[c.id];
+  return `<section class="band"><div><p><a href="#chars">キャラ図鑑へ戻る</a></p><div class="detail ${c.attr}" style="margin-top:18px"><div>${face(c,'div')}</div><div><h1>${E(c.name)}</h1><p style="font-size:19px">${E(c.title)}</p>
+  <p style="margin-top:10px"><span class="at ${c.attr}">${c.attr}属性</span> <span class="rl">${role(c.role)}</span></p>
+  <p class="dim" style="margin-top:6px">${E(c.type)} ・ 初期レア度${E(c.rarity)} ・ ${c.date?E(c.date.replaceAll('-','/'))+' 実装':'実装日は要確認'}${c.out?' ・ '+E(c.out.replaceAll('-','/'))+'から恒常落ち':''}${c.ssplus?' ・ SS+魔道具あり':c.ssnext?' ・ SS+魔道具は実装予定':''}</p>${P?`<p class="dim" style="margin-top:6px">${P.group.map(E).join('、')} ・ ポジション ${P.at}</p>`:''}
+  <dl>${c.point?`<dt>性能の要点</dt><dd>${hl(c.point)}</dd><dt>使い道</dt><dd>${E(c.use)}</dd>`:''}${F.map(row).join('')}</dl>${P?perf(P):`<p class="dim" style="margin-top:18px">${pfDone?'性能を読み込めませんでした。':'性能を読み込んでいます。'}</p>`}
+  ${canEdit()?`<div class="links"><button data-edit="chars" data-id="${c.id}">メモを入力</button></div>`:''}</div></div></div></section>`};
+
+// 殲滅戦のボス情報は、発表から開催の終わりまでだけ出す。閉じた状態は回ごとに覚える
+const warLive=b=>b.kind==='殲滅戦'&&state(b)!=='終了';
+const SH='kagemasu-boss-shut';let shut='';try{shut=localStorage.getItem(SH)||''}catch{}
+document.addEventListener('toggle',e=>{const i=e.target.dataset?.boss;if(!i)return;shut=e.target.open?'':i;try{localStorage.setItem(SH,shut)}catch{}},true);
+const warBoss=()=>S.bosses.filter(warLive).map(b=>`<details class="fold" data-boss="${b.id}" ${shut===b.id?'':'open'}><summary>ボス情報</summary>${boss(b)}</details>`).join('');
+const boss=b=>{const a=add.bosses[b.id]||{},v=k=>a[k]||b[k],cols=[['ボス','boss'],['属性','attr'],['HP','hp'],['スコアの目安','score']].filter(x=>v(x[1]));
+  return `<article class="boss" id="b-${b.id}"><h3>${E(b.event)}</h3><p class="dim">${E(b.kind)} ・ ${span(b)} ・ ${left(b)}</p>
+  ${cols.length?`<div class="scroll"><table class="stack"><thead><tr>${cols.map(([l])=>`<th>${l}</th>`).join('')}</tr></thead><tbody><tr>${cols.map(([l,k])=>`<td data-l="${l}">${k==='attr'?`<b class="at ${E(v(k))}">${E(v(k))}</b>`:E(v(k))}</td>`).join('')}</tr></tbody></table></div>`:''}
+  ${b.traits.length?`<ul class="traits">${b.traits.map(t=>{const i=t.indexOf(': ');return `<li>${i>0?`<b class="cond">${hl(t.slice(0,i))}</b>${hl(t.slice(i+2))}`:hl(t)}</li>`}).join('')}</ul>`:''}
+  ${b.bonus.length?`<p><b>スコアボーナスの対象</b></p><div class="bon">${b.bonus.map(([i,p])=>card(byId[i],'+'+p)).join('')}</div>`:''}
+  ${a.memo?`<p style="white-space:pre-wrap">${E(a.memo)}</p>`:''}${b.note?`<p class="dim">${E(b.note)}</p>`:''}
+  ${canEdit()?`<div class="links"><button data-edit="bosses" data-id="${b.id}">ボス情報を入力</button></div>`:''}</article>`};
+const events=()=>{const on=S.items.filter(e=>state(e)!=='終了'),ev=sorted(on.filter(e=>e.type!=='ガチャ')),ga=sorted(on.filter(e=>e.type==='ガチャ'));
+  const bs=S.bosses.filter(b=>b.kind!=='殲滅戦'),now=bs.filter(b=>state(b)!=='終了'),past=bs.filter(b=>state(b)==='終了');
+  return `<section class="band"><div><h1>イベント情報</h1><p class="dim" style="margin:8px 0 28px">優先度は目安です。</p><div class="two"><div><h2>イベントとキャンペーン</h2>${list(ev,'登録されていません。')}</div><div id="gacha"><h2>ガチャ</h2>${list(ga,'登録されていません。')}</div></div></div></section>
+  <section class="band deep"><div><h2>ボスとスコア</h2>${now.length?now.map(boss).join(''):'<p class="dim">開催中か予定のボス情報はありません。</p>'}${past.length?`<details id="past" ${$('#past')?.open?'open':''}><summary>終了したボス情報 ${past.length}件</summary>${past.map(boss).join('')}</details>`:''}<p style="margin-top:20px"><a href="#senmetsu">魔界殲滅戦争のページはこちら</a></p></div></section>
+  <section class="band field"><div><h2>季節イベのスコア計算</h2><div class="calc"><label>ボスのHP<input id="hp" inputmode="numeric" value="177000000"></label><label>目標スコア<input id="goal" inputmode="numeric" value="600000"></label><label>スコアボーナス(%)<input id="bonus" inputmode="decimal" value="50"></label></div><p class="out" id="out"></p><p class="dim">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></div></section>`};
+const calc=()=>{const n=i=>Number($('#'+i).value.normalize('NFKC').replace(/[,\s]/g,'')),hp=n('hp'),g=n('goal'),b=n('bonus'),o=$('#out');
+  if(!(hp>0)||!(g>=0)||!(b>=0)){o.textContent='数字を入力してください';return}
+  const r=Math.max(0,(g/(1+b/100)-20000)/280000);o.textContent=`必要ダメージ ${Math.ceil(hp*r-1e-6).toLocaleString('ja-JP')}(HPの${(r*100).toFixed(1)}%)`};
+
+// 順位表とグラフに薄く重ねるサイト名。転載されたときに出どころがわかるようにする
+const wm=n=>`<div class="wm" aria-hidden="true">${'<span>カゲマス攻略サイト</span>'.repeat(n)}</div>`;
+const rk=n=>`<b class="rk ${n<4?'r'+n:''}">${n}</b>`;
+const move=(n,p)=>p===n?'<span class="mv">― 変動なし</span>':p>n?`<span class="mv up">▲ ${p-n}つ上昇</span>`:`<span class="mv dn">▼ ${n-p}つ下降</span>`;
+const board=()=>{const el=$('#board');if(!el)return;const k=K(),x=X[k],rn=no[k];if(!x){el.innerHTML=`<p class="dim">${loaded?'順位を読み込めませんでした。':'順位を読み込んでいます。'}</p>`;return}
+  const a=rounds(k),pn=a[a.findIndex(q=>q.no===rn)+1]?.no,pl=pn===rn-1?'前回':`第${pn}回`,rows=x.rows.filter(r=>r[0]===rn),prev=new Map(x.rows.filter(r=>r[0]===pn).map(r=>[r[2],r])),w=norm(gq).trim();
+  const best=r=>{let b=0;for(const [n,q] of x.G.get(r[2]).at)if(n<rn&&(!b||q[1]<b))b=q[1];return b>r[1]};
+  const l=rows.map((r,i)=>({r,gap:i?rows[i-1][4]-r[4]:null,p:prev.get(r[2])})).filter(x=>!w||norm([x.r[3],x.p?.[3]].join(' ')).includes(w));
+  const cutTo=full||w?l:l.slice(0,20),hasDay=rows.some(r=>r.length>5);
+  el.innerHTML=(hasDay?`<p style="margin:0 0 12px"><button id="days" aria-pressed="${showDay}">日ごとのptも表示</button></p>`:'')+(l.length?`<div class="wmbox">${wm(Math.ceil(cutTo.length/3))}<ol class="board">${cutTo.map(({r,gap,p})=>`<li>${rk(r[1])}<div><button class="lk" data-guild="${r[2]}">${E(r[3])}</button>${best(r)?'<span class="best">最高順位を更新</span>':''}<span class="dim">${prev.size?(p?`${move(r[1],p[1])} ${pl}${p[1]}位${p[3]!==r[3]?`。${pl}の名前は「${E(p[3])}」`:''}`:nolink(r[2])?E(S.gnote[r[2]]||'過去の回との対応は不明(改名か新規)'):`${pl}は100位圏外か新規`):'前の回の記録なし'}</span>${showDay&&r.length>5?`<span class="dim">${days(r)}</span>`:''}</div><div class="pt"><b>${r[4].toLocaleString('ja-JP')}</b><span class="dim">${gap==null?'討伐pt':`上と ${gap.toLocaleString('ja-JP')}差`}</span></div></li>`).join('')}</ol></div>${w||l.length<=20?'':`<p style="margin-top:16px"><button id="full">${full?'20位までに戻す':`${rows.at(-1)[1]}位まですべて表示`}</button></p>`}`:'<p class="dim">この回の100位以内に、一致するギルドがありません。</p>')};
+const pickRound=k=>`<div class="pick" id="pick"><label>開催回<select id="round">${rounds(k).map(r=>`<option value="${r.no}" ${r.no===no[k]?'selected':''}>第${r.no}回 ${E(roundText(k,r))}</option>`).join('')}</select></label><label>ギルド名で探す<input id="gq" type="search" value="${E(gq)}"></label></div>`;
+const season=()=>{const x=S.rounds.find(r=>r.no===no.season);
+  return `${pickRound('season')}
+  <h2 style="margin:26px 0 6px">${E(x.event)}</h2><p class="dim">${E(x.date.replaceAll('-','/'))}開始${x.attr?` ・ 有利属性 <span class="at ${E(x.attr)}">${E(x.attr)}</span>`:''}${x.chars.length?` ・ ${x.chars.map(E).join('、')}`:''}</p>
+  <div id="board" style="margin-top:18px"></div><p class="dim" style="margin-top:14px">「最高順位を更新」は、100位以内の記録どうしで比べています。上位100ギルドの記録です(同点を含む)。${x.cut?`第${x.no}回は上位${x.cut}ギルドだけです。`:''}${NOTE}</p>`};
+const kindNow=()=>view()==='senmetsu'?'殲滅戦':'季節イベ';
+// 追加した記録の欄は、入力できる本人か、記録があるときだけ出す
+const mine=kind=>canEdit()||Object.values(add.rankings).some(r=>r.kind===kind);
+const records=kind=>{const l=Object.entries(add.rankings).filter(([,r])=>r.kind===kind).sort((a,b)=>String(b[1].date).localeCompare(String(a[1].date))||a[1].rank-b[1].rank);
+  const T=[['開催日','date'],['イベント','event'],['順位','rank'],['ギルド','name'],['スコア','score']];
+  const cell=(r,k)=>k==='rank'?(r.rank?r.rank+'位':''):k==='score'?(r.score?Number(r.score).toLocaleString('ja-JP'):''):r[k];
+  return `${l.length?`<div class="scroll"><table class="stack"><thead><tr>${T.map(t=>`<th>${t[0]}</th>`).join('')}${canEdit()?'<th></th>':''}</tr></thead><tbody>${l.map(([id,r])=>`<tr>${T.map(([n,k])=>`<td data-l="${n}">${E(cell(r,k))}</td>`).join('')}${canEdit()?`<td data-l=""><button data-edit="rankings" data-id="${E(id)}">編集</button></td>`:''}</tr>`).join('')}</tbody></table></div>`
+  :`<div class="empty"><h3>追加した記録はまだありません</h3><p>${dbState==='wait'?'保存済みの記録を読み込んでいます。':dbState==='none'?'保存済みの記録を読み込めませんでした。claude.aiにログインして開くと表示されます。':kind==='殲滅戦'?'成績表にない回の順位を追加できます。同じギルド名で2回分以上たまると、推移のグラフも出ます。':'成績表にない回の順位を追加できます。'}</p></div>`}
+  ${canEdit()?'<div class="links"><button class="pri" data-edit="rankings">順位を追加</button></div>':''}`};
+const seasonPage=()=>`<section class="band"><div><h1>季節イベのランキング</h1><p class="dim" style="margin:8px 0 20px">ギルド名を押すと、そのギルドの分析が開きます。</p>${season()}</div></section>`;
+const senmetsu=()=>`<section class="band"><div><h1>魔界殲滅戦争</h1><p class="dim" style="margin-top:8px">${E(S.nextWar)}</p>${warBoss()}<h3 style="margin-top:34px">お試しバトル</h3><p style="margin-top:8px;max-width:44em">エントリー、マッチング、集計の期間(3日目を除く)に、エントリー画面の左上からボスと試しに戦えます。階層レベルやバフを変えられ、新キャラを借りて使うこともできます。</p><details class="fold"><summary>過去の階層ボスの属性(確認できた回)</summary><ul class="news">${S.warBoss.map(b=>`<li>第${b.no}回 <span class="at ${b.attr}">${b.attr}属性</span> <span class="dim">有利: ${b.adv}</span></li>`).join('')}</ul></details></div></section>
+  <section class="band field"><div><h2>ギルド順位</h2><p class="dim" style="margin:-6px 0 18px">ギルド名を押すと、そのギルドの分析が開きます。</p>${pickRound('war')}<div id="board" style="margin-top:18px"></div>
+  <p class="dim" style="margin-top:14px">「最高順位を更新」は、100位以内の記録どうしで比べています。3日間の合計による上位100ギルドの記録です。第51回は上位50ギルドだけです。第40回は不具合があり、再開催も見送られたため記録がありません。第50回以前の開催時期は推定です。${NOTE}</p></div></section>
+  `;
+
+// ---- ギルド分析 ----
+const COL=['#3987e5','#d95926','#199e70','#c98500'],LS='kagemasu-guilds';
+let gs={kind:'season',sel:[],focus:0,range:12},find='',pick=null;
+try{const v=JSON.parse(localStorage.getItem(LS));if(v?.sel?.length)gs={kind:'season',...v}}catch{}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(gs))}catch{}};
+const index=rows=>{const G=new Map;for(const r of rows){let g=G.get(r[2]);if(!g)G.set(r[2],g={id:r[2],at:new Map,names:[]});g.at.set(r[0],r);const n=g.names.at(-1);if(n?.name===r[3])n.from=r[0];else g.names.push({name:r[3],from:r[0],to:r[0]})}return {rows,G,top:new Map}};
+const other=()=>X[gs.kind==='war'?'season':'war'];
+// もう片方の資料にしかいないギルドは、名前だけ借りて記録なしとして扱う
+const G=id=>X[gs.kind].G.get(id)||{id,at:new Map,names:[],alt:other()?.G.get(id)?.names[0].name};
+const known=id=>Object.values(X).some(x=>x?.G.has(id));
+const tidy=()=>{gs.sel=gs.sel.filter(x=>known(x.id));if(!gs.sel.length)gs.sel=[{id:X[gs.kind].rows[0][2],slot:0}];if(!gs.sel.some(x=>x.id===gs.focus))gs.focus=gs.sel[0].id};
+const gname=id=>{const g=G(id);return g.names[0]?.name??g.alt};
+const nos=()=>{const a=rounds(gs.kind).map(r=>r.no).sort((x,y)=>x-y);return gs.range?a.slice(-gs.range):a};
+const mark=(i,x,y,k=5)=>{const c=`fill="${COL[i]}" stroke="var(--bg)" stroke-width="2"`;return i===0?`<circle cx="${x}" cy="${y}" r="${k}" ${c}/>`:i===1?`<rect x="${x-k}" y="${y-k}" width="${2*k}" height="${2*k}" ${c}/>`:i===2?`<path d="M${x} ${y-k-1}L${x+k+1} ${y+k}H${x-k-1}Z" ${c}/>`:`<path d="M${x} ${y-k-2}L${x+k+2} ${y}L${x} ${y+k+2}L${x-k-2} ${y}Z" ${c}/>`};
+const key=i=>`<svg class="key" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${mark(i,9,9)}</svg>`;
+const nice=m=>{const p=10**Math.floor(Math.log10(m));return [1,2,5,10].map(k=>k*p).find(k=>k>=m)};
+// 折れ線。xs:横軸の短いラベル series:[{slot,name,vals}] o:{invert,fmt,label,pick,on}
+const line=(el,xs,series,o)=>{const W=el.clientWidth;if(!W)return;const H=W<520?220:280,L=46,Rr=14,T=14,B=30,n=xs.length,v=series.flatMap(s=>s.vals).filter(x=>x!=null),mx=Math.max(...v,o.invert?5:0)||1;
+  const step=nice(mx/4),top=o.max??Math.ceil(mx/step)*step,X=i=>n<2?(L+W-Rr)/2:L+(W-L-Rr)*i/(n-1),Y=q=>o.invert?T+(H-T-B)*(q-1)/Math.max(1,top-1):H-B-(H-T-B)*q/top;
+  const ticks=o.invert?[1,...Array.from({length:Math.floor(top/step)},(_,i)=>(i+1)*step).filter(t=>t>1&&(t-1)/top>.08)]:Array.from({length:Math.round(top/step)+1},(_,i)=>i*step),ev=Math.max(1,Math.ceil(n/((W-L)/56))),p=o.pick;
+  const path=s=>{let d='',on=false;s.vals.forEach((q,i)=>{if(q==null){on=false;return}d+=(on?'L':'M')+X(i).toFixed(1)+' '+Y(q).toFixed(1);on=true});return d};
+  const f=document.activeElement===el.querySelector('svg');
+  el.innerHTML=`<svg width="${W}" height="${H}" role="img" tabindex="0" aria-label="${E(o.label)}。左右キーで回を移動"><g class="ax">${ticks.map(t=>`<line x1="${L}" x2="${W-Rr}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${L-8}" y="${Y(t)+4}" text-anchor="end">${o.fmt(t)}</text>`).join('')}${xs.map((x,i)=>(n-1-i)%ev?'':`<text x="${X(i)}" y="${H-8}" text-anchor="${n>1&&i===n-1?'end':'middle'}">${E(x)}</text>`).join('')}</g>
+  <line class="cross" x1="${X(p)}" x2="${X(p)}" y1="${T}" y2="${H-B}"/>${series.map(s=>`<path d="${path(s)}" fill="none" stroke="${COL[s.slot]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${s.vals.map((q,i)=>q==null||(i!==p&&n>16&&(s.vals[i-1]!=null||s.vals[i+1]!=null))?'':mark(s.slot,X(i),Y(q),i===p?6:4)).join('')}`).join('')}</svg>`;
+  const g=el.firstElementChild;if(f)g.focus({preventScroll:true});
+  g.onpointermove=g.onpointerdown=e=>{const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-g.getBoundingClientRect().left-L)/(W-L-Rr)*(n-1))));if(i!==o.pick)o.on(i)};
+  g.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();const i=Math.max(0,Math.min(n-1,p+d));if(i!==p)o.on(i)}}};
+const pct=x=>x.toFixed(1)+'%',top1=n=>{const x=X[gs.kind];let m=x.top.get(n);if(m==null){m=Math.max(...x.rows.filter(r=>r[0]===n).map(r=>r[4]));x.top.set(n,m)}return m};
+const ser=()=>gs.sel.map(x=>({...x,name:gname(x.id),g:G(x.id)}));
+const charts=()=>{if(view()!=='guild'||!$('#c-rank'))return;const a=nos(),l=ser();if(pick==null||pick>=a.length)pick=a.length-1;const no=a[pick],rd=rounds(gs.kind).find(r=>r.no===no),on=i=>{pick=i;charts()};
+  $('#read').innerHTML=`<p><b>第${no}回</b> <span class="dim">${E(roundText(gs.kind,rd))}${rd.attr?'・有利属性 '+E(rd.attr):''}</span></p><ul>${l.map(s=>{const r=s.g.at.get(no);return `<li>${key(s.slot)}<b>${r?r[1]+'位':out(gs.kind,no)}</b><span>${E(s.name)}${r?`<span class="dim"> ${r[4].toLocaleString('ja-JP')}pt、1位の${pct(r[4]/top1(no)*100)}${r.length>5?`<br>${days(r)}`:''}</span>`:`<span class="dim"> ${cut(gs.kind,no)}位以内に記録なし</span>`}</span></li>`}).join('')}</ul>`;
+  line($('#c-rank'),a.map(n=>n+'回'),l.map(s=>({...s,vals:a.map(n=>s.g.at.get(n)?.[1]??null)})),{invert:1,fmt:t=>t+'位',label:'順位の推移',pick,on});
+  line($('#c-pt'),a.map(n=>n+'回'),l.map(s=>({...s,vals:a.map(n=>{const r=s.g.at.get(n);return r?r[4]/top1(n)*100:null})})),{max:100,fmt:t=>t+'%',label:'1位に対する討伐ptの割合の推移',pick,on})};
+const avg=l=>l.reduce((a,b)=>a+b,0)/l.length;
+const results=()=>{const el=$('#found');if(!el)return;const w=norm(find).trim();if(!w){el.innerHTML='';return}
+  const l=[...X[gs.kind].G.values()].filter(g=>g.names.some(n=>norm(n.name).includes(w))).slice(0,8);
+  el.innerHTML=l.length?l.map(g=>{const h=g.names.find(n=>norm(n.name).includes(w));const on=gs.sel.some(x=>x.id===g.id);return `<button data-add="${g.id}" ${on||gs.sel.length>3?'disabled':''}><span>${E(gname(g.id))}<span class="dim">${h.name!==gname(g.id)?` 旧名「${E(h.name)}」`:''} 第${g.names[0].to}回 ${g.at.get(g.names[0].to)[1]}位${on?'、追加済み':''}</span></span></button>`}).join('')+(gs.sel.length>3?'<p class="dim">比べられるのは4つまでです。先にどれかを外してください。</p>':''):'<p class="dim">見つかりません。上位100位に入った回があるギルドだけ探せます。</p>'};
+const kinds=()=>`<div class="filters">${Object.entries(KN).map(([k,t])=>`<button data-kind="${k}" aria-pressed="${gs.kind===k}">${t}</button>`).join('')}</div>`;
+const guild=()=>{if(!X[gs.kind])return `<section class="band"><div><h1 style="margin-bottom:14px">ギルド分析</h1>${kinds()}<p class="dim">${loaded?'順位を読み込めませんでした。':'順位を読み込んでいます。'}</p></div></section>`;
+  const a=nos(),l=ser(),f=G(gs.focus),W=gs.kind==='war',slot=l.find(s=>s.id===gs.focus).slot,rows=a.map(n=>f.at.get(n)).filter(Boolean),ranks=rows.map(r=>r[1]),lat=rounds(gs.kind)[0].no,me=f.at.get(lat),last5=ranks.slice(-5);
+  const best=rows.length?rows.reduce((x,y)=>y[1]<=x[1]?y:x):null;
+  const near=me?X[gs.kind].rows.filter(r=>r[0]===lat&&r[2]!==f.id&&Math.abs(r[1]-me[1])<=3):[];
+  const h2h=id=>{const g=G(id);let w=0,t=0;for(const n of a){const x=f.at.get(n),y=g.at.get(n);if(x&&y&&x[1]!==y[1]){t++;if(x[1]<y[1])w++}}return t?`${w}勝${t-w}敗`:'対戦なし'};
+  const attrs=W?[]:['赤','緑','黄','青','白'].map(c=>[c,a.filter(n=>S.rounds.find(r=>r.no===n).attr===c).map(n=>f.at.get(n)?.[1]).filter(Boolean)]).filter(x=>x[1].length);
+  return `<section class="band"><div><h1>ギルド分析</h1><p class="dim" style="margin:8px 0 18px">上位100位の記録から、4つまで比べられます。名前が変わったギルドも同じギルドとして追います。</p>
+  ${kinds()}
+  <div class="filters">${[[12,'直近12回'],[24,'直近24回'],[0,'全期間']].map(([n,t])=>`<button data-range="${n}" aria-pressed="${gs.range===n}">${t}</button>`).join('')}</div>
+  <div class="chips">${l.map(s=>`<span class="chip">${key(s.slot)}<button data-focus="${s.id}" aria-pressed="${s.id===gs.focus}">${E(s.name)}</button>${l.length>1?`<button data-drop="${s.id}" aria-label="${E(s.name)}を外す">外す</button>`:''}</span>`).join('')}</div>
+  <label style="max-width:420px">比べるギルドを追加<input id="find" type="search" placeholder="ギルド名(旧名でも可)" value="${E(find)}"></label><div id="found"></div></div></section>
+  <section class="band deep"><div><div id="read" class="read" aria-live="polite"></div><div class="charts"><figure class="wmbox">${wm(2)}<figcaption>順位の推移</figcaption><div id="c-rank"></div></figure><figure class="wmbox">${wm(2)}<figcaption>討伐ptの推移(その回の1位を100%とした割合)</figcaption><div id="c-pt"></div></figure></div><p class="dim">グラフをなぞると、その回の数字が上に出ます。線が切れている回は100位圏外です。${W?'第40回は不具合で再開催も見送られたため、グラフに入れていません。第51回は50位までの資料です。':''}討伐ptは回によって全体の水準が違うため、割合で比べています。</p></div></section>
+  <section class="band"><div><h2 style="display:flex;gap:10px;align-items:center">${key(slot)}<span>${E(gname(f.id))}</span></h2>
+  <div class="stats"><div><b>${me?me[1]+'位':out(gs.kind,lat)}</b><span>最新(第${lat}回)</span></div><div><b>${best?best[1]+'位':'なし'}</b><span>最高${best?`(第${best[0]}回)`:''}</span></div><div><b>${last5.length?avg(last5).toFixed(1)+'位':'なし'}</b><span>平均順位(期間内の直近${last5.length}回)</span></div><div><b>${rows.length}/${a.filter(n=>cut(gs.kind,n)===100||f.at.has(n)).length}回</b><span>100位以内</span></div></div>
+  <div class="two" style="margin-top:36px"><div><h3>順位が近いギルド(第${lat}回)</h3>${near.length?`<ol class="board">${near.map(r=>{const d=r[4]-me[4],on=gs.sel.some(x=>x.id===r[2]);return `<li>${rk(r[1])}<div><b>${E(r[3])}</b><span class="dim">${d===0?'同点':d>0?`${d.toLocaleString('ja-JP')}pt上`:`${(-d).toLocaleString('ja-JP')}pt下`}。順位の勝敗 ${h2h(r[2])}</span></div><button data-add="${r[2]}" ${on||gs.sel.length>3?'disabled':''}>${on?'比較中':'比べる'}</button></li>`}).join('')}</ol><p class="dim">勝敗は、選んだ期間で両方が100位以内だった回の順位を比べたものです。</p>`:`<p class="dim">最新の回は${cut(gs.kind,lat)}位以内に入っていません。</p>`}</div>
+  <div>${W?`<h3>日ごとの討伐pt(直近の記録)</h3>${rows.length?`<div class="scroll"><table><thead><tr><th>回</th><th>1日目</th><th>2日目</th><th>3日目</th></tr></thead><tbody>${rows.slice(-6).reverse().map(r=>`<tr><td>第${r[0]}回</td>${[5,6,7].map(i=>`<td>${man(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="dim">この期間の記録がありません。</p>'}`:`<h3>有利属性ごとの平均順位</h3>${attrs.length?`<ul class="attr">${attrs.map(([c,v])=>`<li><span class="at ${c}">${c}</span><b>${avg(v).toFixed(1)}位</b><span class="dim">${v.length}回${v.length<3?'、回数が少ないため参考' :''}</span></li>`).join('')}</ul>`:'<p class="dim">この期間の記録がありません。</p>'}`}
+  <h3 style="margin-top:30px">ギルド名の変化</h3>${f.names.length?'':`<p class="dim">${KN[gs.kind]}の100位以内に記録がありません。</p>`}<ul class="news">${f.names.map(n=>`<li>${E(n.name)} <span class="dim">第${n.from===n.to?n.to:n.from+'〜'+n.to}回</span></li>`).join('')}</ul></div></div>
+  <details style="margin-top:34px"><summary>数字を表で見る</summary><div class="scroll"><table><thead><tr><th>回</th>${l.map(s=>`<th>${E(s.name)}</th>`).join('')}</tr></thead><tbody>${[...a].reverse().map(n=>`<tr><td>第${n}回</td>${l.map(s=>{const r=s.g.at.get(n);return `<td>${r?`${r[1]}位<br><span class="dim">${r[4].toLocaleString('ja-JP')}pt</span>`:out(gs.kind,n)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></details></div></section>`};
+let warPick=null;
+const war=()=>{const el=$('#war');if(!el)return;const l=Object.values(add.rankings).filter(r=>r.kind==='殲滅戦'&&r.rank&&r.name),ds=[...new Set(l.map(r=>r.date))].sort(),by=Map.groupBy?Map.groupBy(l,r=>r.name):l.reduce((m,r)=>m.set(r.name,[...(m.get(r.name)||[]),r]),new Map);
+  const names=[...by].filter(([,v])=>new Set(v.map(r=>r.date)).size>1).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).slice(0,4);if(!names.length){el.innerHTML='';return}
+  if(warPick==null||warPick>=ds.length)warPick=ds.length-1;const d=ds[warPick],s=names.map(([name,v],slot)=>({name,slot,vals:ds.map(x=>v.find(r=>r.date===x)?.rank??null)}));
+  if(!$('#c-war'))el.innerHTML='<div id="wread" class="read"></div><figure><figcaption>順位の推移</figcaption><div id="c-war"></div></figure>';
+  $('#wread').innerHTML=`<p><b>${E(d.replaceAll('-','/'))}</b></p><ul>${s.map(x=>`<li>${key(x.slot)}<b>${x.vals[warPick]?x.vals[warPick]+'位':'記録なし'}</b><span>${E(x.name)}</span></li>`).join('')}</ul>`;
+  line($('#c-war'),ds.map(x=>x.slice(2,7).replace('-','/')),s,{invert:1,fmt:t=>t+'位',label:'殲滅戦の順位の推移',pick:warPick,on:i=>{warPick=i;war()}})};
+const ro=new ResizeObserver(()=>{charts();war()});ro.observe(main);
+
+const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h||'home'};
+const render=()=>{const v=view(),c=byId[v];
+  main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,guild}[v]||home)();
+  for(const a of document.querySelectorAll('nav a')){const k=a.hash.slice(1);if(k===(c?'chars':v)){a.setAttribute('aria-current','page');const n=a.parentElement;if(n.clientWidth)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
+  if(v==='home')tops(); if(v==='chars')grid(); if(v==='events')calc(); if(v==='season')board(); if(v==='senmetsu'){board();war()} if(v==='guild'){charts();results()}};
+let gridY=0,last='';
+const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;t.scrollIntoView();t.classList.add('hitmark')}};
+addEventListener('scroll',()=>{if(view()==='chars'&&last==='chars')go.y=scrollY},{passive:true});
+addEventListener('hashchange',go);
+dlg.addEventListener('click',e=>{if(e.target.closest('a[href^="#"]'))dlg.close()});
+
+const FORM={chars:F.map(([k,l])=>[k,l,'area']),
+ bosses:[['boss','ボスの名前'],['attr','属性'],['hp','HP'],['score','スコアの目安'],['memo','攻略メモ','area']],
+ rankings:[['date','開催日(初日)','date'],['event','イベント名'],['rank','順位','number'],['name','ギルド・名前'],['score','スコア','number']]};
+const edit=(col,id)=>{const cur=(id&&add[col][id])||{},t=col==='chars'?`${byId[id].name}[${byId[id].title}]`:col==='bosses'?S.bosses.find(b=>b.id===id).event:(id?'順位を編集':kindNow()+'の順位を追加');
+  dlg.innerHTML=`<form id="form"><h2 style="margin:0">${E(t)}</h2>${FORM[col].map(([k,l,ty])=>`<label>${l}${ty==='area'?`<textarea id="f-${k}" name="${k}">${E(cur[k])}</textarea>`:`<input id="f-${k}" name="${k}" type="${ty||'text'}" ${ty==='number'?'min="0" step="1"':''} ${col==='rankings'&&(k==='date'||k==='event')?'required':''} value="${E(cur[k])}">`}</label>`).join('')}
+  <p class="msg" id="msg" role="status"></p><div class="row"><button class="pri" type="submit">保存</button><button type="button" id="cancel">閉じる</button>${id&&col==='rankings'?'<button type="button" id="del">削除</button>':''}</div></form>`;
+  const fail=e=>{$('#msg').textContent=e&&e.code==='invalid_argument'?'保存できるのは持ち主だけです。':'保存できませんでした。もう一度試してください。';for(const b of dlg.querySelectorAll('button'))b.disabled=false};
+  const run=p=>{for(const b of dlg.querySelectorAll('button'))b.disabled=true;p.then(()=>dlg.close(),fail)};
+  $('#cancel').onclick=()=>dlg.close();
+  if($('#del')){let armed=false;$('#del').onclick=e=>{if(!armed){armed=true;e.target.textContent='本当に削除する';return}run(db.collection(col).doc(id).delete())}}
+  $('#form').onsubmit=e=>{e.preventDefault();const d={...cur};for(const [k,v] of new FormData(e.target))d[k]=v.trim();
+    if(col==='rankings'){d.kind=cur.kind||kindNow();for(const k of['rank','score'])d[k]=d[k]===''?null:Number(d[k])}
+    d.updated=new Date().toISOString();const c=db.collection(col);run((id?c.doc(id):c.doc()).set(d))};
+  dlg.showModal()};
+
+const keep=()=>{save();const y=scrollY;render();scrollTo(0,y)};
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.f){const s=flt[d.f];s.has(d.v)?s.delete(d.v):s.add(d.v);const y=scrollY;render();scrollTo(0,y);const t=$('#count').getBoundingClientRect().top;if(t<190&&innerWidth<1000&&y>200)scrollTo(0,scrollY+t-190);main.querySelector(`[data-v="${d.v}"]`)?.focus({preventScroll:true})}
+  else if(b.id==='clear'){flt.q='';flt.attr.clear();flt.role.clear();flt.type.clear();flt.newest=false;render()}
+  else if(b.id==='newest'){flt.newest=!flt.newest;render()}
+  else if(b.id==='find-open'){dlg.innerHTML=`<h2 style="margin:0 0 12px">サイト内を検索</h2>${finder('キャラ・イベント・ギルド')}<div class="links"><button id="cancel">閉じる</button></div>`;$('#cancel').onclick=()=>dlg.close();dlg.showModal();dlg.querySelector('input').focus()}
+  else if(d.jump){const [v,id]=d.jump.split(':');jump=id;goTo(v)}
+  else if(d.totsu){totsu=+d.totsu;const y=scrollY;render();scrollTo(0,y);document.querySelector(`[data-totsu="${d.totsu}"]`)?.focus({preventScroll:true})}
+  else if(d.round){const [k,n]=d.round.split(':');no[k]=+n;gq='';jump='pick';goTo(k==='war'?'senmetsu':'season')}
+  else if(d.zukan){flt.q=d.zukan;flt.attr.clear();flt.role.clear();flt.type.clear();goTo('chars')}
+  else if(b.id==='days'){showDay=!showDay;board();$('#days').focus({preventScroll:true})}
+  else if(b.id==='full'){full=!full;board();if(!full)$('#pick').scrollIntoView()}
+  else if(d.guild){gs.kind=d.k||K();pick=null;gs.focus=+d.guild;gs.sel=[{id:+d.guild,slot:0}];save();goTo('guild')}
+  else if(d.kind){gs.kind=d.kind;pick=null;keep()}
+  else if(d.range){gs.range=+d.range;pick=null;keep()}
+  else if(d.focus){gs.focus=+d.focus;keep()}
+  else if(d.drop){gs.sel=gs.sel.filter(x=>x.id!==+d.drop);if(gs.focus===+d.drop)gs.focus=gs.sel[0].id;keep()}
+  else if(d.add){const id=+d.add;if(gs.sel.length<4&&!gs.sel.some(x=>x.id===id)){gs.sel.push({id,slot:[0,1,2,3].find(i=>!gs.sel.some(x=>x.slot===i))});find='';keep()}}
+  else if(d.edit)edit(d.edit,d.id)});
+addEventListener('input',e=>{if(e.target.matches('[data-sq]')){search(e.target.nextElementSibling,e.target.value);return}if(e.target.id==='find'){find=e.target.value;results()}else if(e.target.id==='gq'){gq=e.target.value;board()}else if(e.target.id==='q'){flt.q=e.target.value;grid()}else if(['hp','goal','bonus'].includes(e.target.id))calc()});
+
+addEventListener('change',e=>{if(e.target.id==='round'){no[K()]=+e.target.value;const y=scrollY;render();scrollTo(0,y);$('#round').focus({preventScroll:true})}});
+
+// db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
+const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='events'&&document.activeElement?.matches('.calc input'))return;if(v==='guild')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const k=['hp','goal','bonus'].map(i=>[i,$('#'+i)?.value]);const y=scrollY;render();if(v==='events'){for(const [i,x] of k)if(x!=null)$('#'+i).value=x;calc()}scrollTo(0,y)};
+(async()=>{try{
+  [C,S]=await Promise.all(['data/chars.json','data/site.json'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
+  fetch('data/perf.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+}catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
+}

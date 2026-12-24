@@ -42,13 +42,13 @@ const state=e=>{const n=Date.now();return e.start&&n<+new Date(e.start)?'予定'
 const left=e=>{const s=state(e);if(s==='終了')return'終了';const h=(new Date(s==='予定'?e.start:e.end)-Date.now())/36e5;return (s==='予定'?'開始まで':'残り')+(h>=48?Math.floor(h/24)+'日':h>=1?Math.floor(h)+'時間':'1時間未満')};
 const lc=e=>{const s=state(e);return s==='予定'?'soon':s==='終了'?'end':new Date(e.end)-Date.now()<3*864e5?'left hurry':'left'};
 const span=e=>`${e.start?jst(e.start):E(e.startText)}〜${jst(e.end)}`;
-// 公式Xの投稿。画像はコピーせず、X の埋め込み機能で表示する。画面に近づいたときだけ読み込む
-const post=id=>`<div class="xp" data-x="${id}"><a href="https://x.com/ShadowgardenMoG/status/${id}">公式Xの投稿を見る</a></div>`;
-let xjs;const loadX=()=>xjs??=new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://platform.twitter.com/widgets.js';s.async=true;s.onload=()=>window.twttr?twttr.ready(ok):ng();s.onerror=()=>{xjs=null;ng()};document.head.append(s)});
-const xio=new IntersectionObserver(l=>l.forEach(({isIntersecting,target:el})=>{if(!isIntersecting)return;xio.unobserve(el);
-  loadX().then(t=>t.widgets.createTweet(el.dataset.x,el,{theme:'dark',lang:'ja',dnt:true,conversation:'none'})).then(w=>w&&el.classList.add('on')).catch(()=>{})}),{rootMargin:'300px'});
-const watchX=()=>{xio.disconnect();document.querySelectorAll('.xp:not(.on)').forEach(e=>xio.observe(e))};
-const item=e=>`<article class="ev" id="e-${S.items.indexOf(e)}"><div class="when">${span(e)}<span class="lim ${lc(e)}">${left(e)}</span></div><div><h3>${E(e.title)}</h3><p>${hl(e.body)}</p><p class="why"><span class="pr ${e.prio}">優先度 ${e.prio}</span>${E(e.why)}</p>${e.chars?`<div class="new">${e.chars.map(i=>card(byId[i])).join('')}</div>`:''}</div>${e.x&&state(e)!=='終了'?post(e.x):''}</article>`;
+// 項目の横に置くバナーと小さい絵。公式の告知画像は写さず、キャラの顔か線画と文字で組み立てる
+// pic: t=文字(|で2行)、f=キャラ、i=線画、c=色。ゲーム画面から切り抜いたバナーがあれば src に img/ 以下の名前を書く
+const PIC={coin:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7l1.5 3.4 3.5.4-2.600 2.400.7 3.600L12 15l-3.100 1.800.7-3.600L7 10.800l3.500-.4z',bag:'M5 9h14l1 12H4zM8 9c0-7 8-7 8 0M9 14l3 3 3-3',up:'M12 3l7 7h-4v5H9v-5H5zM6 19h12',pen:'M5 3h10l4 4v14H5zM8 9h7M8 13h7M8 17h4',gem:'M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11-3-6z',sword:'M20 3l-1 5L9 18l-3-3L16 5zM4 13l7 7M3 21l4-4',ticket:'M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4zM15 7v10',star:'M12 2l2.500 7.500L22 12l-7.500 2.500L12 22l-2.500-7.500L2 12l7.500-2.500z',flag:'M6 22V3M6 4h13l-3 4 3 4H6',crown:'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16',play:'M3 5h18v14H3zM10 9l5 3-5 3z',tool:'M14 7a4 4 0 015-4l-2 3 1 2 3-1a4 4 0 01-5 4L8 20a2 2 0 01-3-3z'};
+const art=p=>p.f?p.f.map(i=>face(byId[i])).join(''):`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PIC[p.i]}"/></svg>`;
+const banner=p=>!p?'':p.src?`<img class="bn" src="img/${E(p.src)}" alt="" loading="lazy">`:`<div class="bn t-${p.c}" aria-hidden="true"><span class="bt">${p.t.split('|').map((x,i)=>i?`<b class="${[...x].length>6?'long':[...x].length>4?'mid':''}">${E(x)}</b>`:`<small>${E(x)}</small>`).join('')}</span><span class="ba2">${art(p)}</span></div>`;
+const thumb=p=>p?`<span class="th t-${p.c}" aria-hidden="true">${art({...p,f:p.f?.slice(0,1)})}</span>`:'';
+const item=e=>`<article class="ev" id="e-${S.items.indexOf(e)}">${banner(e.pic)}<div class="hd"><h3>${E(e.title)}</h3><div class="when">${span(e)}<span class="lim ${lc(e)}">${left(e)}</span></div></div><div class="tx"><p>${hl(e.body)}</p><p class="why"><span class="pr ${e.prio}">優先度 ${e.prio}</span>${E(e.why)}</p>${e.chars||e.x?`<p class="go">${(e.chars||[]).map(i=>`<a href="#${i}">${E(byId[i].name)}の性能</a>`).join('')}${e.x?`<a href="https://x.com/ShadowgardenMoG/status/${e.x}" target="_blank" rel="noopener">公式Xの告知</a>`:''}</p>`:''}</div></article>`;
 const sorted=l=>[...l].sort((a,b)=>new Date(a.end)-new Date(b.end));
 const list=(l,none)=>l.length?l.map(item).join(''):`<p class="dim">${none}</p>`;
 const canEdit=()=>db&&owner;
@@ -74,17 +74,16 @@ let jump='';
 const tops=()=>{const el=$('#tops');if(!el)return;el.innerHTML=['season','war'].map(k=>{const x=X[k],n=rounds(k)[0];if(!x)return `<div><h3>${KN[k]}</h3><p class="dim">${loaded?'順位を読み込めませんでした。':'順位を読み込んでいます。'}</p></div>`;
   const t=x.rows.filter(r=>r[0]===n.no&&r[1]<=3);
   return `<div><h3>${KN[k]} 第${n.no}回</h3><p class="dim">${E(roundText(k,n))}</p><ol class="board mini">${t.map(r=>`<li>${rk(r[1])}<button class="lk" data-guild="${r[2]}" data-k="${k}">${E(r[3])}</button><div class="pt">${r[4].toLocaleString('ja-JP')}</div></li>`).join('')}</ol><a class="btn" href="#${k==='war'?'senmetsu':'season'}">過去の順位も見る</a></div>`}).join('')};
-const row=e=>`<li><button class="hitrow" data-jump="events:e-${S.items.indexOf(e)}"><span>${E(e.title)}<span class="dim">${span(e)}</span></span><b class="lim ${lc(e)}">${left(e)}</b></button></li>`;
+const row=e=>`<li><button class="hitrow" data-jump="events:e-${S.items.indexOf(e)}">${thumb(e.pic)}<span>${E(e.title)}<span class="dim">${span(e)}</span></span><b class="lim ${lc(e)}">${left(e)}</b></button></li>`;
 // トップに並べるキャラ。トップを開くたびに選び直す
 let wall=null;const pickWall=()=>{const a=C.filter(c=>c.img!=null);for(let i=0;i<12&&i<a.length;i++){const j=i+Math.floor(Math.random()*(a.length-i));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,12)};
-const newsLi=n=>`<li><time>${E(n.date)}</time>${n.url?`<a href="${E(n.url)}">${E(n.title)}</a>`:E(n.title)}</li>`;
+const newsLi=n=>`<li class="nw">${thumb(n.pic)}<div><time>${E(n.date)}</time>${n.url?`<a href="${E(n.url)}">${E(n.title)}</a>`:E(n.title)}</div></li>`;
 const home=()=>{
   const ev=S.items.filter(e=>e.type!=='ガチャ'),live=sorted(ev.filter(e=>state(e)==='開催中')),soon=ev.filter(e=>state(e)==='予定').sort((a,b)=>new Date(a.start)-new Date(b.start)),ga=S.items.filter(e=>e.type==='ガチャ'&&state(e)==='開催中').length;
-  const pick=[...live,...soon].find(e=>e.x&&e.type==='イベント');
   wall??=pickWall();
   return `<section class="hero"><div class="wall">${wall.map(c=>`<a href="#${c.id}" title="${E(c.name)} ${E(c.title)}">${face(c)}</a>`).join('')}</div><div class="txt"><h1>カゲマス攻略サイト</h1><p>情報は${E(S.asof)}時点、時刻は日本時間です。</p>${finder('キャラ・イベント・ギルドを検索')}</div></section>
   <section class="band"><div class="two"><div><h2>開催中のイベント</h2>${live.length?`<ul class="rows">${live.map(row).join('')}</ul>`:'<p class="dim">開催中のイベントは登録されていません。</p>'}
-  ${soon.length?`<h3 style="margin-top:28px">これから始まる</h3><ul class="rows">${soon.map(row).join('')}</ul>`:''}<div class="links"><a class="btn" href="#events">イベントの詳細とボス情報</a>${ga?`<button data-jump="events:gacha">開催中のガチャ ${ga}件</button>`:''}</div>${pick?`<h3 style="margin-top:28px">注目: ${E(pick.title)}</h3>${post(pick.x)}`:''}</div>
+  ${soon.length?`<h3 style="margin-top:28px">これから始まる</h3><ul class="rows">${soon.map(row).join('')}</ul>`:''}<div class="links"><a class="btn" href="#events">イベントの詳細とボス情報</a>${ga?`<button data-jump="events:gacha">開催中のガチャ ${ga}件</button>`:''}</div></div>
   <div><h2>最新のギルド順位</h2><div id="tops"></div></div></div></section>
   <section class="band field"><h2>最新キャラ</h2><div class="new">${S.newChars.map(n=>card(n.id?byId[n.id]:n,(n.soon?'近日登場。':'')+n.when)).join('')}</div><div class="links"><a class="btn" href="#chars">キャラ図鑑 ${C.length}体</a></div></section>
   <section class="band"><div class="two"><div><h2>最新のお知らせ</h2><ul class="news">${S.news.slice(0,6).map(newsLi).join('')}</ul>${S.news.length>6?`<details><summary>以前のお知らせ</summary><ul class="news">${S.news.slice(6).map(newsLi).join('')}</ul></details>`:''}</div>
@@ -241,7 +240,7 @@ const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h||
 const render=()=>{const v=view(),c=byId[v];
   main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,guild}[v]||home)();
   for(const a of document.querySelectorAll('nav a')){const k=a.hash.slice(1);if(k===(c?'chars':v)){a.setAttribute('aria-current','page');const n=a.parentElement;if(n.clientWidth)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
-  if(v==='home')tops(); if(v==='chars')grid(); if(v==='events')calc(); if(v==='season')board(); if(v==='senmetsu'){board();war()} if(v==='guild'){charts();results()} watchX()};
+  if(v==='home')tops(); if(v==='chars')grid(); if(v==='events')calc(); if(v==='season')board(); if(v==='senmetsu'){board();war()} if(v==='guild'){charts();results()}};
 let gridY=0,last='';
 const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;t.scrollIntoView();t.classList.add('hitmark')}};
 addEventListener('scroll',()=>{if(view()==='chars'&&last==='chars')go.y=scrollY},{passive:true});

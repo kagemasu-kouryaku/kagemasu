@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dlg');
 const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 文章の色付け。数値=n、上がる効果=up、下がる効果=dn、状態異常=st、固有の効果=ko、時間=tm、属性=at
 const AIL='出血|毒|挑発|気絶|業火|暗闇|スロウ|封印|魅了|睡眠|凍結|麻痺';
-const HL=new RegExp(`(?<q>「[^」]+」)|(?<tm>\\((?:\\d+秒|永続)\\))|(?<n>\\d[\\d,.・]*(?:[〜%・]*[\\d,.]+)*(?:%|万|倍|枚|個))|(?<up>アップ|(?<!SP)上昇|回復|カット|シールド)|(?<dn>ダウン|解除)|(?<at>[赤緑黄青](?=属性|\\d人|の味方|と[赤緑黄青]の))|(?<st>${AIL})`,'g');
+const HL=new RegExp(`(?<q>「[^」]+」)|(?<tm>\\((?:\\d+秒|永続)\\))|(?<n>\\d[\\d,.・]*(?:[〜%・]*[\\d,.]+)*(?:%|万|倍|枚|個))|(?<up>(?<!ピック)アップ|(?<!SP)上昇|回復|カット|シールド)|(?<dn>ダウン|解除)|(?<at>[赤緑黄青](?=属性|\\d人|の味方|と[赤緑黄青]の))|(?<st>${AIL})`,'g');
 const hl=(t,old)=>{let o='',i=0;for(const m of String(t??'').matchAll(HL)){const [k,v]=Object.entries(m.groups).find(x=>x[1]!=null);o+=E(t.slice(i,m.index));i=m.index+v.length;
   o+=k==='q'?`<b class="${new RegExp(`^「(${AIL})」$`).test(v)?'st':'ko'}">${E(v)}</b>`:k==='at'?`<b class="at ${v}">${v}</b>`:`<b class="${k}${(k==='n'||k==='tm')&&old&&!old.has(v)?' df':''}">${E(v)}</b>`}return o+E(String(t??'').slice(i))};
 const nums=l=>new Set(l.flatMap(t=>[...t.matchAll(HL)].map(m=>m.groups.n||m.groups.tm).filter(Boolean)));
@@ -59,6 +59,7 @@ const search=(el,q)=>{const w=norm(q).split(/\s+/).filter(Boolean);if(!w.length)
   const ok=(...t)=>{const h=norm(t.join(' '));return w.every(x=>h.includes(x))};
   const c=C.filter(c=>ok(c.name,c.title,c.attr,c.role));
   const ev=[...S.items.filter(e=>ok(e.title,e.type)).map(e=>({t:e.title,d:`${e.type}、${left(e)}`,a:`data-jump="events:e-${S.items.indexOf(e)}"`})),
+    ...shopNow().filter(s=>ok(s.title,'ミツゴシ商会 ショップ',...(s.items||s.rows).map(x=>x[0]))).map(s=>({t:s.title,d:`ミツゴシ商会、${left(s)}`,a:`data-jump="events:s-${S.shop.indexOf(s)}"`})),
     ...S.bosses.filter(b=>(b.kind!=='殲滅戦'||warLive(b))&&ok(b.event,b.kind,'ボス')).map(b=>({t:b.event,d:`ボス情報、${left(b)}`,a:`data-jump="${b.kind==='殲滅戦'?'senmetsu':'events'}:b-${b.id}"`})),
     ...S.rounds.filter(x=>ok(x.event,'第'+x.no+'回','季節イベ')).map(x=>({t:x.event,d:`季節イベ第${x.no}回の順位、${x.date.replaceAll('-','/')}`,a:`data-round="season:${x.no}"`})),
     ...S.wars.filter(x=>ok('殲滅戦 魔界殲滅戦争 第'+x.no+'回')).map(x=>({t:`第${x.no}回 魔界殲滅戦争`,d:`順位、${x.when}`,a:`data-round="war:${x.no}"`}))];
@@ -94,7 +95,7 @@ const home=()=>{
   const up=mainEv().map(([,x,,name])=>x&&name(x)),live=S.items.filter(e=>state(e)==='開催中'&&!up.includes(e.title)),isG=e=>e.type==='ガチャ';
   wall??=pickWall();
   return `<section class="hero"><div class="wall">${wall.map(c=>`<a href="#${c.id}" title="${E(c.name)} ${E(c.title)}">${face(c)}</a>`).join('')}</div><div class="txt"><h1>カゲマス攻略サイト</h1><p>情報は${E(S.asof)}時点、時刻は日本時間です。</p></div><div id="duo">${duo()}</div></section>
-  <section class="band"><div class="two tl2">${topList('開催中のイベント',live.filter(e=>!isG(e)),'events:','開催中のイベントは登録されていません。')}${topList('開催中のガチャ',live.filter(isG),'events:gacha','開催中のガチャは登録されていません。')}</div></section>
+  <section class="band"><div class="two tl2">${topList('開催中のイベント',live.filter(e=>!isG(e)),'events:','開催中のイベントは登録されていません。')}${topList('開催中のガチャ',live.filter(isG),'events:gacha','開催中のガチャは登録されていません。')}</div>${shopNow().length?`<div class="shl"><div class="hl"><h2>ミツゴシ商会</h2><button class="more" data-jump="events:shop">一覧はこちら</button></div><ul class="chips">${shopNow().map(s=>`<li><button data-jump="events:s-${S.shop.indexOf(s)}">${E(s.title)}<span>${left(s)}</span></button></li>`).join('')}</ul></div>`:''}</section>
   <section class="band field"><h2>最新キャラ</h2><div class="new">${S.newChars.map(n=>card(n.id?byId[n.id]:n,(n.soon?'近日登場。':'')+n.when)).join('')}</div><div class="links"><a class="btn" href="#chars">キャラ図鑑 ${C.length}体</a></div></section>
   <section class="band"><div><h2>最新のギルド順位</h2><div id="tops"></div></div></section>
   <section class="band deep"><div class="two"><div><h2>最新のお知らせ</h2><ul class="news">${S.news.slice(0,6).map(newsLi).join('')}</ul>${S.news.length>6?`<details><summary>以前のお知らせ</summary><ul class="news">${S.news.slice(6).map(newsLi).join('')}</ul></details>`:''}</div>
@@ -154,10 +155,17 @@ const boss=b=>{const a=add.bosses[b.id]||{},v=k=>a[k]||b[k],hp=v('hp'),at=v('att
   ${a.memo?`<p style="white-space:pre-wrap">${E(a.memo)}</p>`:''}${b.note?`<p class="dim bnote">${E(b.note)}</p>`:''}
   ${b.kind==='季節イベ'&&live?'<div class="links"><a class="btn" href="#tools">最大スコアに必要なダメージを計算</a></div>':''}
   ${canEdit()?`<div class="links"><button data-edit="bosses" data-id="${b.id}">ボス情報を入力</button></div>`:''}</article>`};
+// ミツゴシ商会。items は [品名,個数]、cols と rows は比較表、extra は [見出し,[[品名,個数]]]
+const goods=l=>`<ul class="goods">${l.map(([n,q])=>`<li><span>${E(n)}</span><b>${E(q)}</b></li>`).join('')}</ul>`;
+const shopCard=s=>`<article class="shop" id="s-${S.shop.indexOf(s)}">${banner(s.pic)}<h3>${E(s.title)}</h3><div class="when">${span(s)}<span class="lim ${lc(s)}">${left(s)}</span></div><p class="buy">購入 <b>${E(s.limit)}</b>まで</p>
+  ${s.cols?`<table class="cmp"><thead><tr><th></th>${s.cols.map(c=>`<th>${E(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(([n,...q])=>`<tr><th>${E(n)}</th>${q.map(x=>`<td>${E(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:goods(s.items)}
+  ${s.extra?`<details><summary>${E(s.extra[0])}</summary>${goods(s.extra[1])}</details>`:''}${s.text?`<p>${hl(s.text)}</p>`:''}<p class="fit"><span>向いている人</span>${E(s.who)}</p>${s.url?`<p class="go"><a href="${E(s.url)}" target="_blank" rel="noopener">公式の告知</a></p>`:''}</article>`;
+const shopNow=()=>sorted(S.shop.filter(s=>state(s)!=='終了'));
 const events=()=>{const on=S.items.filter(e=>state(e)!=='終了'),ev=sorted(on.filter(e=>e.type!=='ガチャ')),ga=sorted(on.filter(e=>e.type==='ガチャ'));
   const bs=S.bosses.filter(b=>b.kind!=='殲滅戦'),now=bs.filter(b=>state(b)!=='終了'),past=bs.filter(b=>state(b)==='終了');
-  return `<section class="band"><div><h1>イベント情報</h1><p class="dim" style="margin:8px 0 28px">優先度は目安です。</p><div class="two"><div><h2>イベントとキャンペーン</h2>${list(ev,'登録されていません。')}</div><div id="gacha"><h2>ガチャ</h2>${list(ga,'登録されていません。')}</div></div></div></section>
-  <section class="band deep"><div><h2>ボスとスコア</h2>${now.length?now.map(boss).join(''):'<p class="dim">開催中か予定のボス情報はありません。</p>'}${past.length?`<details id="past" ${$('#past')?.open?'open':''}><summary>終了したボス情報 ${past.length}件</summary>${past.map(boss).join('')}</details>`:''}<div class="links"><a class="btn" href="#tools">最大スコア計算</a><a class="btn" href="#senmetsu">魔界殲滅戦争のページ</a></div></div></section>`};
+  return `<section class="band"><div><h1>イベント情報</h1><p class="dim" style="margin:8px 0 14px">優先度は目安です。</p><div class="links evj" style="margin:0 0 28px"><button data-to="gacha">ガチャ</button><button data-to="shop">ミツゴシ商会</button><button data-to="bossinfo">ボスとスコア</button></div><div class="two"><div><h2>イベントとキャンペーン</h2>${list(ev,'登録されていません。')}</div><div id="gacha"><h2>ガチャ</h2>${list(ga,'登録されていません。')}</div></div></div></section>
+  <section class="band field" id="shop"><div><h2>ミツゴシ商会</h2>${shopNow().length?`<p class="dim">値段は公式のお知らせに書かれていないので、ゲーム内で確認してください。</p><div class="shops">${shopNow().map(shopCard).join('')}</div>`:'<p class="dim">期間限定の商品は登録されていません。</p>'}</div></section>
+  <section class="band deep"><div id="bossinfo"><h2>ボスとスコア</h2>${now.length?now.map(boss).join(''):'<p class="dim">開催中か予定のボス情報はありません。</p>'}${past.length?`<details id="past" ${$('#past')?.open?'open':''}><summary>終了したボス情報 ${past.length}件</summary>${past.map(boss).join('')}</details>`:''}<div class="links"><a class="btn" href="#tools">最大スコア計算</a><a class="btn" href="#senmetsu">魔界殲滅戦争のページ</a></div></div></section>`};
 // ---- 便利ツール: 季節イベの最大スコア計算 ----
 // 必要ダメージ=HP×((目標スコア÷(1+ボーナス)-20,000)÷280,000)。最大スコアは600,000
 const MAX=600000,num=v=>v.trim()===''?NaN:Number(v.normalize('NFKC').replace(/[,\s%]/g,'')),jp=n=>n.toLocaleString('ja-JP');
@@ -388,6 +396,7 @@ addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;con
   else if(b.id==='clear'){flt.q='';flt.attr.clear();flt.role.clear();flt.type.clear();flt.newest=false;render()}
   else if(b.id==='newest'){flt.newest=!flt.newest;render()}
   else if(b.id==='find-open'){dlg.innerHTML=`<h2 style="margin:0 0 12px">サイト内を検索</h2>${finder('キャラ・イベント・ギルド')}<div class="links"><button id="cancel">閉じる</button></div>`;$('#cancel').onclick=()=>dlg.close();dlg.showModal();dlg.querySelector('input').focus()}
+  else if(d.to)document.getElementById(d.to).scrollIntoView()
   else if(d.jump){const [v,id]=d.jump.split(':');jump=id;goTo(v)}
   else if(d.totsu){totsu=+d.totsu;const y=scrollY;render();scrollTo(0,y);document.querySelector(`[data-totsu="${d.totsu}"]`)?.focus({preventScroll:true})}
   else if(d.round){const [k,n]=d.round.split(':');no[k]=+n;gq='';jump='pick';goTo(k==='war'?'senmetsu':'season')}
@@ -408,9 +417,9 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.chk){dc[f.dataset.ch
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=70a6387e','data/site.json?v=70a6387e'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=f8145f7b','data/site.json?v=f8145f7b'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=70a6387e').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=70a6387e`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=f8145f7b').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=f8145f7b`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

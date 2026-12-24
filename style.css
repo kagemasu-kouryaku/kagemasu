@@ -203,3 +203,13 @@ img.bn.pic{container-type:normal;height:auto;aspect-ratio:auto;border:0;backgrou
 .bon .meta{white-space:nowrap;font-size:12px}.rt table{max-width:700px}
 @media(min-width:1000px){.boss .gim{grid-template-columns:1fr 1fr}}
 .gim .bad .up,.gim .bad .dn{color:var(--hot)}
+
+/* ミツゴシ商会 */
+#shop,#gacha,#bossinfo,.shop{scroll-margin-top:64px}
+.shops{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;margin-top:16px;align-items:start}
+.shop{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px}.shop .bn{width:100%;margin-bottom:12px}.shop h3{font-size:18px}.shop p{margin-top:8px}
+.shop .when{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-weight:700;font-size:14px;margin-top:4px}.buy{color:var(--dim);font-size:14px}.buy b{color:var(--ink)}
+.goods{list-style:none;margin:10px 0 0;padding:0}.goods li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}.goods b,.cmp td{color:#ffd58a;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cmp{margin-top:10px;font-size:15px}.cmp th,.cmp td{padding:6px 4px}.cmp td{text-align:right;font-weight:700}.cmp thead th{text-align:right;color:var(--moon);font-size:16px}.cmp tbody th{font-weight:400;color:var(--ink)}
+.shop details{margin-top:8px}.fit{font-size:14px}.fit span{color:var(--moon);font-weight:700;margin-right:8px}
+.shl{margin-top:30px}.chips{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}.chips button{font-size:14px;gap:10px;padding:6px 14px}.chips span{color:var(--hot);white-space:nowrap}

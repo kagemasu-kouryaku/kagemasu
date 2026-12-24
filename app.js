@@ -473,10 +473,10 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=96f8bfbb','data/site.json?v=96f8bfbb'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=d1ede179','data/site.json?v=d1ede179'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=96f8bfbb').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=96f8bfbb`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=d1ede179').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=d1ede179`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

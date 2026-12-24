@@ -80,9 +80,11 @@ const row=e=>`<li><button class="hitrow" data-jump="events:e-${S.items.indexOf(e
 // トップの一番上。左に季節イベ、右に殲滅戦。開催中のものを優先し、なければ次の予定を出す
 const nextOf=l=>l.filter(e=>state(e)!=='終了').sort((a,b)=>new Date(a.start)-new Date(b.start))[0];
 const mainEv=()=>[['季節イベ',nextOf(S.hps),x=>`events:b-${S.bosses.find(b=>b.event===x.event)?.id}`,x=>x.event],['殲滅戦',nextOf(S.warDates),()=>'senmetsu:',x=>`第${x.no}回 魔界殲滅戦争`]];
+// お試しバトルは、開催直前の日曜0:00から(金曜開始なら5日前)
+const trial=x=>{const t=+new Date(x.start)+9*36e5,d=Math.floor(t/864e5),n=(d+4)%7||7;return (d-n)*864e5-9*36e5};
 const duo=()=>mainEv().map(([k,x,to,name])=>{if(!x)return `<div class="mc"><span class="mk">${k}</span><p class="dim">次の開催はまだ発表されていません。</p></div>`;
   const on=state(x)==='開催中',m=left(x).match(/^(開始まで|残り)(\d*)(.+)$/);
-  return `<button class="mc ${on?'on':''}" data-jump="${to(x)}"><span class="mk">${k}<b>${on?'開催中':'開催予定'}</b></span>${banner(x.img?{img:x.img}:{t:'ギルド対抗戦|魔界殲滅戦争',i:'sword',c:'red'})}<span class="mn">${E(name(x))}</span><span class="mt">${on?'残り':'開始まで'}<b>${m[2]}</b>${m[3]}</span><span class="md">${day(x.start)}〜${day(+new Date(x.end)-1)}</span></button>`}).join('');
+  return `<button class="mc ${on?'on':''}" data-jump="${to(x)}"><span class="mk">${k}<b>${on?'開催中':'開催予定'}</b></span>${banner(x.img?{img:x.img}:{t:'ギルド対抗戦|魔界殲滅戦争',i:'sword',c:'red'})}<span class="mn">${E(name(x))}</span><span class="mt">${on?'残り':'開始まで'}<b>${m[2]}</b>${m[3]}</span><span class="md">${day(x.start)}〜${day(+new Date(x.end)-1)}${k==='殲滅戦'&&!on?`<br><span class="tr">${Date.now()<trial(x)?`お試しは${day(trial(x))} 0:00から`:'お試し期間中'}</span>`:''}</span></button>`}).join('');
 setInterval(()=>{const el=$('#duo');if(el)el.innerHTML=duo()},60000);
 // トップに出す数。恒常のガチャは後ろに回す
 const TOPN=3,PR={高:0,中:1,低:2},always=e=>/プレミアムガチャ|恒常/.test(e.title);
@@ -470,9 +472,9 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=5da95d31','data/site.json?v=5da95d31'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=ccda3e50','data/site.json?v=ccda3e50'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=5da95d31').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=5da95d31`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=ccda3e50').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=ccda3e50`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

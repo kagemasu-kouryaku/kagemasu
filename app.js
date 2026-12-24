@@ -171,7 +171,7 @@ const events=()=>{const on=S.items.filter(e=>state(e)!=='終了'),ev=sorted(on.f
 // 必要ダメージ=HP×((目標スコア÷(1+ボーナス)-20,000)÷280,000)。最大スコアは600,000
 const MAX=600000,num=v=>v.trim()===''?NaN:Number(v.normalize('NFKC').replace(/[,\s%]/g,'')),jp=n=>n.toLocaleString('ja-JP');
 const oku=n=>{const m=Math.round(n/1e4),o=Math.floor(m/1e4),r=m%1e4;return (o?o+'億':'')+(r||!o?jp(r)+'万':'')};
-const sc={no:null,hp:'',goal:jp(MAX),bonus:'50',dmg:'',tab:null,open:{tool:true,list:true,atk:false,heal:false}};
+const sc={no:null,hp:'',goal:jp(MAX),bonus:'50',dmg:'',tab:null,open:{tool:true,list:true,atk:false,heal:false,sim:false,gev:false,prob:false}};
 const LT='kagemasu-tool';try{const v=JSON.parse(localStorage.getItem(LT));if(v){sc.bonus=v.bonus??'50';Object.assign(sc.open,v.open)}}catch{}
 const keepSc=()=>{try{localStorage.setItem(LT,JSON.stringify({bonus:sc.bonus,open:sc.open}))}catch{}};
 const need=(b,g)=>Math.max(0,(g/(1+b/100)-20000)/280000);
@@ -179,7 +179,7 @@ const pickHp=n=>{sc.no=n;const h=S.hps.find(x=>x.no===n).hp;sc.hp=h?jp(h):''};
 const tools=()=>{if(sc.no==null)pickHp((S.hps.find(x=>x.hp&&state(x)!=='終了')||S.hps.find(x=>x.hp)||S.hps[0]).no);
   const x=S.hps.find(h=>h.no===sc.no),wait=S.hps.filter(h=>!h.hp&&state(h)!=='終了'&&h!==x);
   return `<section class="band"><div class="tools"><h1>便利ツール</h1><p class="dim" style="margin:8px 0 20px">見出しを押すと開いたり閉じたりします。</p>
-  <div class="links tjump"><button data-goto="tool">最大スコア計算</button><button data-goto="atk">ダメージ計算</button><button data-goto="heal">回復量計算</button></div>
+  <div class="links tjump"><button data-goto="tool">最大スコア計算</button><button data-goto="atk">ダメージ計算</button><button data-goto="heal">回復量計算</button><button data-goto="sim">ガチャシミュレーター</button><button data-goto="gev">ガチャの期待値</button><button data-goto="prob">確率計算</button></div>
   <details class="tool" data-keep="tool" ${sc.open.tool?'open':''}><summary><b>季節イベの最大スコア計算</b><span class="dim">最大スコア${jp(MAX)}に必要なダメージ</span></summary>
   <div class="tl"><div>
    <div class="schead">${x.img?`<img src="img/${E(x.img)}" alt="" width="400" height="163">`:''}<label>イベント<select id="hpno">${S.hps.map(h=>`<option value="${h.no}" ${h===x?'selected':''}>${E(h.event)}${h.hp?'':'(HP未確認)'}</option>`).join('')}</select></label></div>
@@ -192,7 +192,7 @@ const tools=()=>{if(sc.no==null)pickHp((S.hps.find(x=>x.hp&&state(x)!=='終了')
    <label class="mydmg">自分の与ダメージから、今のスコアを見る<input id="dmg" inputmode="numeric" placeholder="例: 200,000,000" value="${E(sc.dmg)}"></label><div id="mine"></div>
   </div></div>
   <details class="sub" data-keep="list" ${sc.open.list?'open':''}><summary>ボーナス別の早見表(0〜99%)</summary><div id="sct"></div></details>
-  <p class="dim" style="margin-top:14px">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></details>${dmgTool()}${healTool()}</div></section>`};
+  <p class="dim" style="margin-top:14px">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></details>${dmgTool()}${healTool()}${simTool()}${evTool()}${prTool()}</div></section>`};
 const calc=()=>{const hp=num(sc.hp),g=num(sc.goal),b=num(sc.bonus),d=num(sc.dmg),o=$('#out'),t=$('#sct');if(!o)return;
   const okB=b>=0,okH=hp>0&&g>0;if(okB)$('#slide').value=b;
   if(!okH||!okB){o.innerHTML=`<p class="dim">${!okB?'スコアボーナス':hp>0?'目標スコア':'ボスのHP'}を入れると、必要なダメージが出ます。</p>`;$('#mine').innerHTML=''}
@@ -212,7 +212,7 @@ addEventListener('toggle',e=>{const k=e.target.dataset?.keep;if(k){sc.open[k]=e.
 // クリティカル=(100+クリ攻撃倍率-クリ防御倍率)%で、100%は下回らない。ブシン祭は攻撃力が半分
 const LD='kagemasu-dmg',ATT=[['1.5','有利'],['1','等倍'],['0.75','不利']],RND=.05;
 const BUF=[['ab','攻撃力',1],['db','敵の防御力',-1],['gb','与ダメージ',1],['tb','敵の被ダメ',1]];
-const dc={bu:false,ca:'',cd:'',ht:'skill',hbu:false,hatk:'',hab:'',hsk:'',hhp:'',hmh:'',hst:'',hup:'',hb:'',hd:'',atk:'',def:'',sk:'100',at:'1',ab:'',db:'',gb:'',tb:'',dir:{ab:1,db:-1,gb:1,tb:1,hab:1}};
+const dc={bu:false,ca:'',cd:'',cr:'',ht:'skill',hbu:false,hatk:'',hab:'',hsk:'',hhp:'',hmh:'',hst:'',hup:'',hb:'',hd:'',atk:'',def:'',sk:'100',at:'1',ab:'',db:'',gb:'',tb:'',dir:{ab:1,db:-1,gb:1,tb:1,hab:1}};
 try{const v=JSON.parse(localStorage.getItem(LD));if(v)Object.assign(dc,v,{dir:{...dc.dir,...v.dir}})}catch{}
 const keepDc=()=>{try{localStorage.setItem(LD,JSON.stringify(dc))}catch{}};
 const dmgOf=v=>(v.atk*(v.bu?.5:1)*Math.max(0,1+v.ab/100)*v.at-v.def*Math.max(0,1+v.db/100))*Math.max(0,1+v.gb/100)*Math.max(0,1+v.tb/100)*v.sk/100;
@@ -228,18 +228,18 @@ const dmgTool=()=>`<details class="tool" data-keep="atk" ${sc.open.atk?'open':''
    <div class="calc c2">${fN('atk','攻撃力','例: 50,000')}${fN('def','敵の防御力','空欄なら0')}</div>${fT('bu')}
    <div class="bo"><span class="lb">属性</span><div class="seg" role="group" aria-label="属性">${ATT.map(([v,t])=>`<button data-at="${v}" aria-pressed="${dc.at===v}">${t}<small>×${v}</small></button>`).join('')}</div></div>
    <div class="bo">${fP('sk','スキル倍率','100')}<p class="dim">通常攻撃は、全ヒットの合計で100%です。</p></div>
-   <div class="bo calc c2">${fP('ca','自分のクリ攻撃倍率')}${fP('cd','敵のクリ防御倍率')}</div><p class="dim">バフやデバフを足し引きした後の数字を入れてください。</p>
+   <div class="bo calc c2">${fP('ca','自分のクリ攻撃倍率')}${fP('cd','敵のクリ防御倍率')}${fP('cr','クリティカルが出る確率','任意')}</div><p class="dim">バフやデバフを足し引きした後の数字を入れてください。</p>
    <div class="bo"><span class="lb">バフとデバフ(同じ種類は足した合計)</span>${BUF.map(([k,t])=>fB(k,t)).join('')}<p class="dim">「アップ」「ダウン」は押すと切り替わります。ストコンの「ダメージ倍率+」は与ダメージに足してください。</p></div>
   </div><div><div id="dout" class="res" aria-live="polite"></div></div></div>
   <p class="dim" style="margin-top:14px">ダメージ=(攻撃力×攻撃バフ×属性−敵の防御力×防御バフ)×与ダメージ×被ダメージ×スキル倍率×クリティカル×乱数(0.95〜1.05)。クリティカル=(100+クリ攻撃倍率−クリ防御倍率)%で、100%は下回りません。2023年7月時点の式なので、今のゲームとは違う可能性があります。</p></details>`;
 const dirT=k=>dc.dir[k]>0?'<span class="mv up">▲</span>アップ':'<span class="mv dn">▼</span>ダウン';
-const calcD=()=>{const o=$('#dout');if(!o)return;const v=readD([['atk','攻撃力'],['def','敵の防御力'],['sk','スキル倍率'],['ca','クリ攻撃倍率'],['cd','クリ防御倍率'],...BUF],['atk','sk']);
+const calcD=()=>{const o=$('#dout');if(!o)return;const v=readD([['atk','攻撃力'],['def','敵の防御力'],['sk','スキル倍率'],['ca','クリ攻撃倍率'],['cd','クリ防御倍率'],['cr','クリティカルが出る確率'],...BUF],['atk','sk']);
   if(v.bad){o.innerHTML=`<p class="dim">${v.bad}を数字で入れると、ダメージが出ます。</p>`;return}
   v.at=+dc.at;v.bu=dc.bu;const n=dmgOf(v),c=crit(v),hasC=v.ca>0;if(n<=0){o.innerHTML='<p class="dim">この条件では、式の結果が0以下になります。攻撃力が敵の防御力を下回っているか、ダウンが100%以上です。</p>';return}
   const box=(t,m)=>`<div><p class="dim">${t}</p><p class="out">${jp(Math.round(m))}</p><p class="dim">${jp(Math.floor(m*(1-RND)))}〜${jp(Math.floor(m*(1+RND)))}</p></div>`;
   const base=n*(hasC?c:1),of=x=>dmgOf(x)*(hasC?crit(x):1);
   const up=[['攻撃力のバフ+10%',{ab:v.ab+10}],v.def&&v.db>-100&&['敵の防御力−10%',{db:Math.max(-100,v.db-10)}],['与ダメージ+10%',{gb:v.gb+10}],['敵の被ダメ+10%',{tb:v.tb+10}],hasC&&['クリ攻撃倍率+10%',{ca:v.ca+10}],v.at<1.5&&['有利属性で攻撃',{at:1.5}]].filter(Boolean).map(([t,x])=>[t,of({...v,...x})]).sort((a,b)=>b[1]-a[1]);
-  o.innerHTML=`${box('通常',n)}${hasC?box(`クリティカル(×${+c.toFixed(3)})`,n*c):'<p class="dim" style="margin-top:8px">クリ攻撃倍率を入れると、クリティカル時も出ます。</p>'}<p class="dim" style="margin-top:14px">ここから1つだけ変えると(${hasC?'クリティカル時、':''}伸びる順)</p><ul>${up.map(([t,m])=>`<li><span>${t}</span><b>${jp(Math.round(m))}</b><span class="mv up">+${((m/base-1)*100).toFixed(1)}%</span></li>`).join('')}</ul>`};
+  o.innerHTML=`${box('通常',n)}${hasC?box(`クリティカル(×${+c.toFixed(3)})`,n*c)+(v.cr?`<div><p class="dim">1回あたりの平均(期待値)</p><p class="out">${jp(Math.round(n*(1+(c-1)*Math.min(100,v.cr)/100)))}</p></div>`:''):'<p class="dim" style="margin-top:8px">クリ攻撃倍率を入れると、クリティカル時も出ます。</p>'}<p class="dim" style="margin-top:14px">ここから1つだけ変えると(${hasC?'クリティカル時、':''}伸びる順)</p><ul>${up.map(([t,m])=>`<li><span>${t}</span><b>${jp(Math.round(m))}</b><span class="mv up">+${((m/base-1)*100).toFixed(1)}%</span></li>`).join('')}</ul>`};
 
 // ---- 便利ツール: 回復量計算 ----
 // 特技=攻撃力×攻撃バフ×特技倍率、ストコン=回復されるキャラのHP×魔道具HP×ストコン倍率。どちらも×(100+回復量上昇+回復量補正)%
@@ -257,6 +257,78 @@ const calcH=()=>{const o=$('#hout');if(!o)return;const sk=dc.ht==='skill',C=[['h
   if(v.bad){o.innerHTML=`<p class="dim">${v.bad}を数字で入れると、回復量が出ます。</p>`;return}
   const b=sk?v.hatk*(dc.hbu?.5:1)*Math.max(0,1+v.hab/100)*v.hsk/100:v.hhp*(1+v.hmh/100)*v.hst/100,k=Math.max(0,100+v.hup+v.hb-v.hd),n=b*k/100;
   o.innerHTML=`<p class="dim">回復量の目安</p><p class="out">${jp(Math.floor(n+1e-6))}</p><p class="dim">補正前 ${jp(Math.floor(b+1e-6))} × 補正 ${+k.toFixed(2)}%</p>${k?'':'<p class="dim">回復量補正のダウンが大きく、式では0になります。</p>'}`};
+
+// ---- 便利ツール: ガチャシミュレーター、ガチャの期待値、確率の計算 ----
+// SSの確率は公式の告知(通常3%、シャドウフェス4.5%)。対象1体の確率は以前の値なので、画面で変えられるようにしてある
+const LG='kagemasu-gacha',GP=[['ev','イベント','3','1.38'],['pr','プレミアム','3','0.69'],['fe','フェス','4.5','0.69']],TEN=2800,ONE=300,PT=200,SRATE=18;
+const gc={k:'ev',ss:'3',up:'1.38',who:'',want:'1',st:'',tk:'',pt:'',ex:true,dp:'',dn:'',dw:'1'};
+try{const v=JSON.parse(localStorage.getItem(LG));if(v)Object.assign(gc,v)}catch{}
+const keepG=()=>{try{localStorage.setItem(LG,JSON.stringify(gc))}catch{}};
+const TT=n=>n===1?'無凸':n===6?'完凸':`${n-1}凸`,prob=x=>x>=.99995?'100%':x>0&&x<.0001?'0.01%未満':`${(x*100).toFixed(x<.01||x>.999?2:1)}%`;
+const gF=(k,t,ph='',u='',x='')=>`<label ${x}>${t}<span class="pc sm"><input data-g="${k}" inputmode="decimal" placeholder="${ph}" value="${E(gc[k])}"><i>${u}</i></span></label>`;
+const gRate=()=>`<div class="seg gk" role="group" aria-label="ガチャの種類">${GP.map(([k,t,s])=>`<button data-gk="${k}" aria-pressed="${gc.k===k}">${t}<small>SS ${s}%</small></button>`).join('')}</div><div class="calc c2" style="margin-top:12px">${gF('ss','SS全体の確率','3','%')}${gF('up','狙うキャラの確率','1.38','%')}</div><p class="dim">狙うキャラの確率は目安です。ゲーム内の「提供割合」と違うときは、書き換えてください。</p>`;
+// 回数ごとの「n体以上そろう確率」。exは200回ごとに1体もらえる交換、ptは今持っている交換pt
+const odds=(p,n,{ex=false,pt=0,upto=0}={})=>{const s=Array(n).fill(0);s[0]=1;const F=[],lim=Math.max(upto,20000);let mean=0;
+  for(let N=0;N<=lim;N++){if(N){for(let i=n-1;i>=0;i--)s[i]=s[i]*(1-p)+(i?s[i-1]*p:0)}
+    const lack=n-(ex?Math.floor((N+pt)/PT):0);let q=0;for(let i=0;i<lack;i++)q+=s[i];F.push(1-q);mean+=q;if(N>=upto&&q<1e-9)break}
+  return {at:N=>F[Math.min(N,F.length-1)],mean:ex?mean:n/p,by:r=>{const i=F.findIndex(x=>x>=r-1e-12);return i<0?null:i}}};
+
+const sim={n:0,stone:0,used:0,ss:0,s:0,a:0,hit:0,got:0,last:[],msg:''};
+const ssList=()=>C.filter(c=>c.rarity==='SS').sort((a,b)=>b.date.localeCompare(a.date)||a.name.localeCompare(b.name,'ja'));
+const target=()=>byId[gc.who]||ssList()[0],any=l=>l[Math.floor(Math.random()*l.length)];
+const simTool=()=>`<details class="tool" data-keep="sim" ${sc.open.sim?'open':''}><summary><b>ガチャシミュレーター</b><span class="dim">幻魔石を使わずに引いて試せる</span></summary>
+  <div class="tl"><div>${gRate()}
+   <div class="bo"><label>狙うキャラ<select data-g="who">${ssList().map(c=>`<option value="${c.id}" ${c===target()?'selected':''}>${E(c.name)}[${E(c.title)}]</option>`).join('')}</select></label></div>
+   <div class="bo gbtn"><button data-gp="1">1回<small>${ONE}石</small></button><button data-gp="10" class="pri">10連<small>${jp(TEN)}石</small></button><button data-gp="until">出るまで<small>200回ごとに止まる</small></button></div>
+  </div><div><div id="gout" class="res"></div></div></div>
+  <p class="dim" style="margin-top:14px">SSとS(${SRATE}%)とAの確率で毎回抽選し、10連の10体目はS以上になります。実際のガチャの結果を当てるものではありません。どのキャラも試せますが、今そのガチャに出るとは限りません。</p></details>`;
+const pull=ten=>{const ss=num(gc.ss),up=num(gc.up),r=Math.random()*100,L=t=>C.filter(c=>t==='SS'?c.rarity==='SS'&&c.type==='恒常'&&c!==target():c.rarity===t&&c.type==='低レア');sim.n++;
+  if(r<up){sim.hit++;sim.ss++;return {c:target(),r:'SS',hit:true}}
+  if(r<ss){sim.ss++;return {c:any(L('SS')),r:'SS'}}
+  if(ten||r<ss+SRATE){sim.s++;return {c:any(L('S')),r:'S'}}
+  sim.a++;return {c:any(L('A')),r:'A'}};
+const tenPull=()=>{sim.stone+=TEN;return Array.from({length:10},(_,i)=>pull(i===9))};
+const badRate=()=>!(num(gc.up)>0)||!(num(gc.ss)<=100)||num(gc.up)>num(gc.ss);
+const doPull=k=>{if(badRate()){sim.last=[];drawSim();return}sim.msg='';
+  if(k==='1'){sim.stone+=ONE;sim.last=[pull(false)]}
+  else if(k==='10')sim.last=tenPull();
+  else{const a=sim.n,g=Math.floor(a/PT);let l;do l=tenPull();while(!l.some(x=>x.hit)&&Math.floor(sim.n/PT)===g);sim.last=l;
+    sim.msg=l.some(x=>x.hit)?`${sim.n-a}回引いて、狙ったキャラが出ました。最後の10連です。`:`${sim.n-a}回引いても出ませんでした。交換ptが200たまったので、交換できます。`}
+  drawSim()};
+const swap=()=>{if(sim.n-sim.used<PT)return;sim.used+=PT;sim.got++;sim.msg='交換ptを200使って、1体もらいました。';drawSim()};
+const drawSim=()=>{const o=$('#gout');if(!o)return;if(badRate()){o.innerHTML='<p class="dim">狙うキャラの確率を、0より大きく、SS全体の確率以下にしてください。</p>';return}
+  const p=sim.n-sim.used,own=sim.hit+sim.got;
+  o.innerHTML=`<p class="gmsg" role="status">${sim.msg||(sim.n?'':'ボタンを押すと、ここに結果が出ます。')}</p>${sim.last.length?`<ol class="pulls">${sim.last.map(x=>`<li class="p${x.r} ${x.hit?'hit':''}" title="${E(x.c.name)}[${E(x.c.title)}]">${face(x.c)}<b>${x.r}</b><small>${E(x.c.name)}</small></li>`).join('')}</ol>`:''}
+   ${sim.n?`<p class="dim">狙ったキャラ</p><p class="out">${own}体<small>${own?`${TT(Math.min(6,own))}${sim.got?`(うち交換${sim.got}体)`:''}`:'まだ出ていません'}</small></p>
+   <ul class="gsum"><li><span>引いた回数</span><b>${jp(sim.n)}回</b></li><li><span>使った幻魔石</span><b>${jp(sim.stone)}</b></li><li><span>SS</span><b>${sim.ss}体(${(sim.ss/sim.n*100).toFixed(1)}%)</b></li><li><span>S / A</span><b>${jp(sim.s)} / ${jp(sim.a)}</b></li><li><span>交換pt</span><b>${jp(p)} / ${PT}</b></li></ul>
+   <div class="row"><button data-gp="swap" ${p<PT?'disabled':''}>200ptで交換</button><button data-gp="reset">最初からやり直す</button></div>`:''}`};
+
+const evTool=()=>`<details class="tool" data-keep="gev" ${sc.open.gev?'open':''}><summary><b>ガチャの期待値</b><span class="dim">手持ちの石で何凸までいけるか</span></summary>
+  <div class="tl"><div>${gRate()}
+   <div class="bo calc c2">${gF('st','持っている幻魔石','例: 28,000')}${gF('tk','チケットで引ける回数','例: 20','回')}${gF('pt','今の交換pt','0','pt')}<label>目標<select data-g="want">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${+gc.want===n?'selected':''}>${TT(n)}(${n}体)</option>`).join('')}</select></label></div>
+   <label class="chk"><input type="checkbox" data-gx="ex" ${gc.ex?'checked':''}>200ptの交換も数える</label>
+  </div><div><div id="eout" class="res" aria-live="polite"></div></div></div>
+  <div id="etab"></div>
+  <p class="dim" style="margin-top:14px">10連は${jp(TEN)}石、1回は${ONE}石、1回引くと1ptとして計算しています。ptの交換は何度でもできるものとしています。目標の体数は、まだ1体も持っていない場合の数です。</p></details>`;
+const drawEv=()=>{const o=$('#eout'),t=$('#etab');if(!o)return;const p=num(gc.up)/100,z=v=>v.trim()===''?0:num(v),st=z(gc.st),tk=z(gc.tk),pt=z(gc.pt),w=+gc.want;
+  const bad=badRate()?'狙うキャラの確率を、0より大きく、SS全体の確率以下にしてください。':!(st>=0&&tk>=0&&pt>=0)?'石、回数、交換ptは0以上の数字で入れてください。':st>3e6||tk>1e4||pt>1e4?'数が大きすぎて計算できません。':'';
+  if(bad){o.innerHTML=`<p class="dim">${bad}</p>`;t.innerHTML='';return}
+  const N=Math.floor(st/TEN)*10+Math.floor(st%TEN/ONE)+Math.floor(tk),op={ex:gc.ex,pt:Math.floor(pt),upto:N},all=[1,2,3,4,5,6].map(n=>odds(p,n,op)),d=all[w-1],line=(a,k)=>{const n=d.by(k);return `<li><span>${a}</span><b>${n==null?'20,000回以上':`${jp(n)}回`}</b><span class="dim">${n==null?'':`${jp(Math.ceil(n/10)*TEN)}石`}</span></li>`};
+  o.innerHTML=`${N?`<p class="dim">${jp(N)}回引いて、${TT(w)}(${w}体)にできる確率</p><p class="out">${prob(d.at(N))}</p><p class="dim">この回数で出るSSは平均${(N*num(gc.ss)/100).toFixed(1)}体、狙うキャラは平均${(N*p).toFixed(2)}体${gc.ex&&N+op.pt>=PT?`(ほかに交換で${Math.floor((N+op.pt)/PT)}体)`:''}です。</p>`:'<p class="dim">持っている幻魔石か、チケットの回数を入れると、確率が出ます。</p>'}
+   <p class="dim" style="margin-top:14px">${TT(w)}(${w}体)までに必要な回数と、全部石で引いたときの石</p><ul>${line('半分の人がそろう',.5)}${line('80%の人がそろう',.8)}${line('95%の人がそろう',.95)}<li><span>平均</span><b>${jp(Math.round(d.mean))}回</b><span class="dim">約${jp(Math.round(d.mean*TEN/1000)*100)}石</span></li>${gc.ex?`<li><span>交換で必ずそろう</span><b>${jp(Math.max(0,PT*w-op.pt))}回</b><span class="dim">${jp(Math.ceil(Math.max(0,PT*w-op.pt)/10)*TEN)}石</span></li>`:''}</ul>`;
+  t.innerHTML=`<table class="etab"><caption>凸ごとの一覧</caption><thead><tr><th>目標</th>${N?`<th>${jp(N)}回での確率</th>`:''}<th>平均の回数</th><th>平均の石</th></tr></thead><tbody>${all.map((x,i)=>`<tr class="${i+1===w?'me':''}"><th>${TT(i+1)}</th>${N?`<td>${prob(x.at(N))}</td>`:''}<td>${jp(Math.round(x.mean))}回</td><td>${jp(Math.round(x.mean*TEN/1000)*100)}</td></tr>`).join('')}</tbody></table>`};
+
+const prTool=()=>`<details class="tool" data-keep="prob" ${sc.open.prob?'open':''}><summary><b>ドロップなどの確率計算</b><span class="dim">何回やれば手に入るかの目安</span></summary>
+  <div class="tl"><div><div class="calc c2">${gF('dp','1回で手に入る確率','例: 5','%')}${gF('dn','やる回数','例: 30','回')}${gF('dw','欲しい数','1','個')}</div><p class="dim">装備のドロップや抽選のおまけなど、確率が分かっているものなら何でも計算できます。</p></div>
+  <div><div id="pout" class="res" aria-live="polite"></div></div></div></details>`;
+const drawPr=()=>{const o=$('#pout');if(!o)return;const p=num(gc.dp)/100,N=gc.dn.trim()===''?0:num(gc.dn),w=gc.dw.trim()===''?1:num(gc.dw);
+  if(!(p>0&&p<=1)||!Number.isInteger(N)||N<0||N>1e5||!Number.isInteger(w)||w<1||w>100){o.innerHTML=`<p class="dim">${gc.dp.trim()===''?'1回で手に入る確率を入れると、結果が出ます。':'確率は0より大きく100以下、回数は10万まで、欲しい数は1〜100の整数で入れてください。'}</p>`;return}
+  const d=odds(p,w,{upto:N}),line=(a,k)=>{const n=d.by(k);return `<li><span>${a}</span><b>${n==null?'20,000回以上':`${jp(n)}回`}</b><span></span></li>`};
+  o.innerHTML=`${N?`<p class="dim">${jp(N)}回で${w}個以上手に入る確率</p><p class="out">${prob(d.at(N))}</p><p class="dim">平均では${+(N*p).toFixed(2)}個手に入ります。</p>`:''}<ul>${line('50%の確率でそろう',.5)}${line('80%の確率でそろう',.8)}${line('95%の確率でそろう',.95)}<li><span>平均</span><b>${jp(Math.round(w/p*10)/10)}回</b><span></span></li></ul>`};
+const drawG=()=>{drawSim();drawEv();drawPr()};
+const setK=k=>{const g=GP.find(x=>x[0]===k);gc.k=k;gc.ss=g[2];gc.up=g[3];document.querySelectorAll('[data-gk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gk===k));for(const f of ['ss','up'])document.querySelectorAll(`[data-g=${f}]`).forEach(i=>i.value=gc[f]);clearSim();keepG();drawG()};
+const clearSim=()=>Object.assign(sim,{n:0,stone:0,used:0,ss:0,s:0,a:0,hit:0,got:0,last:[],msg:''});
+const setG=e=>{const f=e.dataset.g;gc[f]=e.value;if(['ss','up','who'].includes(f)){if(f!=='who')document.querySelectorAll(`[data-g=${f}]`).forEach(i=>{if(i!==e)i.value=e.value});clearSim();drawSim()}keepG();drawEv();drawPr()};
 
 // 順位表とグラフに薄く重ねるサイト名。転載されたときに出どころがわかるようにする
 const wm=n=>`<div class="wm" aria-hidden="true">${'<span>カゲマス攻略サイト</span>'.repeat(n)}</div>`;
@@ -363,7 +435,7 @@ const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h||
 const render=()=>{const v=view(),c=byId[v];
   main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,guild,tools}[v]||home)();
   for(const a of document.querySelectorAll('nav a')){const k=a.hash.slice(1);if(k===(c?'chars':v)){a.setAttribute('aria-current','page');const n=a.parentElement;if(n.clientWidth)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
-  if(v==='home')tops(); if(v==='chars')grid(); if(v==='tools'){calc();calcD();calcH()} if(v==='season')board(); if(v==='senmetsu'){board();war()} if(v==='guild'){charts();results()}};
+  if(v==='home')tops(); if(v==='chars')grid(); if(v==='tools'){calc();calcD();calcH();drawG()} if(v==='season')board(); if(v==='senmetsu'){board();war()} if(v==='guild'){charts();results()}};
 let gridY=0,last='';
 const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;t.scrollIntoView();t.classList.add('hitmark')}};
 addEventListener('scroll',()=>{if(view()==='chars'&&last==='chars')go.y=scrollY},{passive:true});
@@ -388,6 +460,8 @@ const edit=(col,id)=>{const cur=(id&&add[col][id])||{},t=col==='chars'?`${byId[i
 const keep=()=>{save();const y=scrollY;render();scrollTo(0,y)};
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.goto){const t=document.querySelector(`[data-keep=${d.goto}]`);t.open=true;t.scrollIntoView({block:'start'});t.querySelector('summary').focus({preventScroll:true});return}
+  if(d.gk){setK(d.gk);return}
+  if(d.gp){if(d.gp==='reset'){clearSim();drawSim()}else if(d.gp==='swap')swap();else doPull(d.gp);return}
   if(d.at){dc.at=d.at;for(const x of b.parentElement.children)x.setAttribute('aria-pressed',x===b);keepDc();calcD();calcH();return}
   if(d.ht){dc.ht=d.ht;for(const x of b.parentElement.children)x.setAttribute('aria-pressed',x===b);$('#hin').innerHTML=healIn();keepDc();calcH();return}
   if(d.dir){dc.dir[d.dir]*=-1;b.innerHTML=dirT(d.dir);keepDc();calcD();calcH();return}
@@ -411,16 +485,16 @@ addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;con
   else if(d.drop){gs.sel=gs.sel.filter(x=>x.id!==+d.drop);if(gs.focus===+d.drop)gs.focus=gs.sel[0]?.id??0;keep()}
   else if(d.add){const id=+d.add;if(gs.sel.length<4&&!gs.sel.some(x=>x.id===id)){gs.sel.push({id,slot:[0,1,2,3].find(i=>!gs.sel.some(x=>x.slot===i))});if(gs.sel.length===1)gs.focus=id;find='';keep()}}
   else if(d.edit)edit(d.edit,d.id)});
-addEventListener('input',e=>{if(e.target.dataset.d){dc[e.target.dataset.d]=e.target.value;keepDc();calcD();calcH();return}if(e.target.matches('[data-sq]')){search(e.target.nextElementSibling,e.target.value);return}if(e.target.id==='find'){find=e.target.value;results()}else if(e.target.id==='gq'){gq=e.target.value;board()}else if(e.target.id==='q'){flt.q=e.target.value;grid()}else if(e.target.id==='slide'){$('#bonus').value=e.target.value;setB(e.target.value)}else if(e.target.id==='bonus')setB(e.target.value);else if(['hp','goal','dmg'].includes(e.target.id)){sc[e.target.id]=e.target.value;calc()}});
+addEventListener('input',e=>{if(e.target.dataset.g){setG(e.target);return}if(e.target.dataset.d){dc[e.target.dataset.d]=e.target.value;keepDc();calcD();calcH();return}if(e.target.matches('[data-sq]')){search(e.target.nextElementSibling,e.target.value);return}if(e.target.id==='find'){find=e.target.value;results()}else if(e.target.id==='gq'){gq=e.target.value;board()}else if(e.target.id==='q'){flt.q=e.target.value;grid()}else if(e.target.id==='slide'){$('#bonus').value=e.target.value;setB(e.target.value)}else if(e.target.id==='bonus')setB(e.target.value);else if(['hp','goal','dmg'].includes(e.target.id)){sc[e.target.id]=e.target.value;calc()}});
 
-addEventListener('change',e=>{const f=e.target;if(f.dataset.chk){dc[f.dataset.chk]=f.checked;keepDc();calcD();calcH();return}if(['atk','def','hatk','hhp'].includes(f.dataset.d)&&num(f.value)>=0){f.value=dc[f.dataset.d]=jp(num(f.value));keepDc();return}if(['hp','goal','dmg'].includes(f.id)&&num(f.value)>=0){f.value=sc[f.id]=jp(num(f.value));return}if(e.target.id==='hpno'){document.querySelectorAll('[data-keep]').forEach(d=>sc.open[d.dataset.keep]=d.open);pickHp(+e.target.value);const y=scrollY;render();scrollTo(0,y);$('#hpno').focus({preventScroll:true})}else if(e.target.id==='round'){no[K()]=+e.target.value;const y=scrollY;render();scrollTo(0,y);$('#round').focus({preventScroll:true})}});
+addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;keepG();drawEv();return}if(f.dataset.g==='st'&&num(f.value)>=0){f.value=gc.st=jp(num(f.value));keepG();return}if(f.dataset.g)return;if(f.dataset.chk){dc[f.dataset.chk]=f.checked;keepDc();calcD();calcH();return}if(['atk','def','hatk','hhp'].includes(f.dataset.d)&&num(f.value)>=0){f.value=dc[f.dataset.d]=jp(num(f.value));keepDc();return}if(['hp','goal','dmg'].includes(f.id)&&num(f.value)>=0){f.value=sc[f.id]=jp(num(f.value));return}if(e.target.id==='hpno'){document.querySelectorAll('[data-keep]').forEach(d=>sc.open[d.dataset.keep]=d.open);pickHp(+e.target.value);const y=scrollY;render();scrollTo(0,y);$('#hpno').focus({preventScroll:true})}else if(e.target.id==='round'){no[K()]=+e.target.value;const y=scrollY;render();scrollTo(0,y);$('#round').focus({preventScroll:true})}});
 
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=eb4c0105','data/site.json?v=eb4c0105'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=476d83ec','data/site.json?v=476d83ec'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=eb4c0105').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=eb4c0105`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=476d83ec').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=476d83ec`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

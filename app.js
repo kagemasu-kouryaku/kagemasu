@@ -49,7 +49,8 @@ const art=p=>p.f?p.f.map(i=>face(byId[i])).join(''):`<svg viewBox="0 0 24 24" ar
 const banner=p=>!p?'':p.img?`<img class="bn pic" src="img/${E(p.img)}" alt="" loading="lazy">`:`<div class="bn t-${p.c}" aria-hidden="true"><span class="bt">${p.t.split('|').map((x,i)=>i?`<b class="${[...x].length>6?'long':[...x].length>4?'mid':''}">${E(x)}</b>`:`<small>${E(x)}</small>`).join('')}</span><span class="ba2">${art(p)}</span></div>`;
 const thumb=p=>!p?'':p.img?`<img class="th" src="img/${E(p.img)}" alt="" loading="lazy">`:`<span class="th t-${p.c}" aria-hidden="true">${art({...p,f:p.f?.slice(0,1)})}</span>`;
 const item=e=>`<article class="ev" id="e-${S.items.indexOf(e)}">${banner(e.pic)}<div class="hd"><h3>${E(e.title)}</h3><div class="when">${span(e)}<span class="lim ${lc(e)}">${left(e)}</span></div></div><div class="tx"><p>${hl(e.body)}</p><p class="why"><span class="pr ${e.prio}">優先度 ${e.prio}</span>${E(e.why)}</p>${e.chars||e.x||e.url?`<p class="go">${(e.chars||[]).map(i=>`<a href="#${i}">${E(byId[i].name)}の性能</a>`).join('')}${e.url||e.x?`<a href="${E(e.url||'https://x.com/ShadowgardenMoG/status/'+e.x)}" target="_blank" rel="noopener">公式の告知</a>`:''}</p>`:''}</div></article>`;
-const sorted=l=>[...l].sort((a,b)=>new Date(a.end)-new Date(b.end));
+// 優先度の高い順、同じなら終わりが近い順
+const sorted=l=>[...l].sort((a,b)=>(PR[a.prio]??0)-(PR[b.prio]??0)||new Date(a.end)-new Date(b.end));
 const list=(l,none)=>l.length?l.map(item).join(''):`<p class="dim">${none}</p>`;
 const canEdit=()=>db&&owner;
 
@@ -417,9 +418,9 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.chk){dc[f.dataset.ch
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=f8145f7b','data/site.json?v=f8145f7b'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=61c2aba8','data/site.json?v=61c2aba8'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=f8145f7b').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=f8145f7b`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=61c2aba8').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=61c2aba8`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

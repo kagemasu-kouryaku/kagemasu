@@ -1,6 +1,16 @@
 {
- "asof": "2026-12-23",
+ "asof": "2026-12-24",
  "news": [
+  {
+   "date": "12/24",
+   "pic": {
+    "img": "bn/hard.webp",
+    "i": "sword",
+    "c": "violet"
+   },
+   "title": "七陰列伝(Hard)のドロップ2倍キャンペーン開始。1/14 3:59まで",
+   "url": "https://www.shadow-garden-mog.jp/information/information/cmap-261224-01/?from=ingame"
+  },
   {
    "date": "12/23",
    "pic": {
@@ -15,6 +25,7 @@
   {
    "date": "12/23",
    "pic": {
+    "img": "bn/birthday.webp",
     "f": [
      "c164"
     ],
@@ -36,6 +47,7 @@
   {
    "date": "12/21",
    "pic": {
+    "img": "bn/chuui.webp",
     "i": "flag",
     "c": "red"
    },
@@ -45,6 +57,7 @@
   {
    "date": "12/21",
    "pic": {
+    "img": "bn/war.webp",
     "i": "crown",
     "c": "gold"
    },
@@ -54,6 +67,7 @@
   {
    "date": "12/21",
    "pic": {
+    "img": "bn/survey.webp",
     "i": "pen",
     "c": "violet"
    },
@@ -63,6 +77,7 @@
   {
    "date": "12/20",
    "pic": {
+    "img": "bn/movie.webp",
     "i": "play",
     "c": "red"
    },
@@ -72,6 +87,7 @@
   {
    "date": "12/17",
    "pic": {
+    "img": "bn/update.webp",
     "i": "up",
     "c": "green"
    },
@@ -81,6 +97,7 @@
   {
    "date": "12/17",
    "pic": {
+    "img": "bn/kagepass.webp",
     "f": [
      "c167"
     ],
@@ -101,6 +118,7 @@
   {
    "date": "12/10",
    "pic": {
+    "img": "bn/alexia.webp",
     "f": [
      "c128"
     ],
@@ -112,6 +130,7 @@
   {
    "date": "12/10",
    "pic": {
+    "img": "bn/vicrose.webp",
     "f": [
      "c142"
     ],
@@ -166,6 +185,7 @@
    "type": "イベント",
    "title": "無法無頼!チュウイゼアスロン!",
    "pic": {
+    "img": "bn/chuui.webp",
     "t": "新イベント|チュウイゼアスロン",
     "f": [
      "c045"
@@ -178,12 +198,14 @@
    "body": "限定クエストとボス討伐で、キャラのカケラや幻魔石を獲得。参加にはメインクエスト3章のクリアが必要。",
    "prio": "高",
    "why": "期間限定で、幻魔石が手に入る",
-   "boss": "chuui"
+   "boss": "chuui",
+   "url": "https://www.shadow-garden-mog.jp/information/eventopen-151/?from=ingame"
   },
   {
    "type": "キャンペーン",
    "title": "年末コイン集め",
    "pic": {
+    "img": "bn/nenmatsu.webp",
     "t": "毎日あつめる|年末コイン",
     "i": "coin",
     "c": "gold"
@@ -192,12 +214,14 @@
    "end": "2026-12-31T03:59:00+09:00",
    "body": "ログイン、デイリー5個、デイリー12個で各1枚。1日最大3枚。",
    "prio": "高",
-   "why": "毎日の取り逃しを後から補えない"
+   "why": "毎日の取り逃しを後から補えない",
+   "url": "https://www.shadow-garden-mog.jp/information/info-261217-04/?from=ingame"
   },
   {
    "type": "キャンペーン",
    "title": "年末バーゲンセール(福袋)",
    "pic": {
+    "img": "bn/nenmatsu.webp",
     "t": "年末セール|福袋",
     "i": "bag",
     "c": "red"
@@ -207,7 +231,8 @@
    "end": "2026-12-31T23:59:00+09:00",
    "body": "コイン1枚で福袋1個。購入数に応じてSS確定チケット、イベントSS確定チケット、福引券39枚など。",
    "prio": "高",
-   "why": "無料でSS確定チケットを狙える"
+   "why": "無料でSS確定チケットを狙える",
+   "url": "https://www.shadow-garden-mog.jp/information/info-261217-04/?from=ingame"
   },
   {
    "type": "キャンペーン",
@@ -221,12 +246,14 @@
    "end": "2027-01-14T03:59:00+09:00",
    "body": "魔物討伐の魔汁グミと、盗賊討伐のゼニーが対象。",
    "prio": "高",
-   "why": "育成素材をまとめて稼げる"
+   "why": "育成素材をまとめて稼げる",
+   "url": "https://www.shadow-garden-mog.jp/information/info-261217-04/?from=ingame"
   },
   {
    "type": "キャンペーン",
    "title": "第12回ミニアンケート",
    "pic": {
+    "img": "bn/survey.webp",
     "t": "回答でグミ50個|アンケート",
     "i": "pen",
     "c": "violet"
@@ -236,21 +263,40 @@
    "end": "2026-12-28T11:59:00+09:00",
    "body": "約5分の回答で最高級魔汁グミ50個。",
    "prio": "高",
-   "why": "短時間で終わる"
+   "why": "短時間で終わる",
+   "url": "https://www.shadow-garden-mog.jp/information/important/info-261221-02/?from=ingame"
   },
   {
    "type": "イベント",
    "title": "青の聖域",
    "pic": {
+    "img": "bn/seiiki.webp",
     "t": "挑戦し放題|青の聖域",
     "i": "gem",
     "c": "blue"
    },
    "start": "2026-12-21T04:00:00+09:00",
    "end": "2026-12-28T03:59:00+09:00",
-   "body": "スタミナ消費なし、挑戦回数無制限。黄属性中心のパーティ推奨。",
+   "body": "スタミナ消費なし、挑戦回数無制限。黄属性中心のパーティ推奨。グループ「シャドウガーデン」対象のアーティファクトが出やすい。",
    "prio": "中",
-   "why": "スタミナを使わない"
+   "why": "スタミナを使わない",
+   "url": "https://www.shadow-garden-mog.jp/information/information/bluearea-261221/?from=ingame"
+  },
+  {
+   "type": "キャンペーン",
+   "title": "七陰列伝(Hard)のドロップ2倍",
+   "pic": {
+    "img": "bn/hard.webp",
+    "t": "七陰列伝|ドロップ2倍",
+    "i": "sword",
+    "c": "violet"
+   },
+   "start": "2026-12-24T04:00:00+09:00",
+   "end": "2027-01-14T03:59:00+09:00",
+   "body": "七陰列伝Hardで獲得できる装備とキャラのカケラが2倍。スキップのボーナスと初回報酬は対象外。",
+   "prio": "高",
+   "why": "キャラのカケラをまとめて集められる",
+   "url": "https://www.shadow-garden-mog.jp/information/information/cmap-261224-01/?from=ingame"
   },
   {
    "type": "キャンペーン",
@@ -264,12 +310,14 @@
    "end": "2027-01-14T03:59:00+09:00",
    "body": "七陰列伝Normalで獲得できる装備が2倍。",
    "prio": "中",
-   "why": "装備が足りない場合に周回"
+   "why": "装備が足りない場合に周回",
+   "url": "https://www.shadow-garden-mog.jp/information/info-261217-04/?from=ingame"
   },
   {
    "type": "キャンペーン",
    "title": "ミツゴシ福引会場",
    "pic": {
+    "img": "bn/nenmatsu.webp",
     "t": "ミツゴシ|福引会場",
     "i": "ticket",
     "c": "gold"
@@ -278,12 +326,14 @@
    "end": "2027-01-21T12:59:00+09:00",
    "body": "福引券3枚で1回。魔汁グミ、バーガー、叡智の結晶が対象。",
    "prio": "中",
-   "why": "期限が長く、急がなくてよい"
+   "why": "期限が長く、急がなくてよい",
+   "url": "https://www.shadow-garden-mog.jp/information/info-261217-04/?from=ingame"
   },
   {
    "type": "ガチャ",
    "title": "ウィクトーリア誕生日ガチャ",
    "pic": {
+    "img": "bn/birthday.webp",
     "t": "HAPPY BIRTHDAY|ステップアップ",
     "f": [
      "c164"
@@ -294,12 +344,14 @@
    "end": "2026-12-24T12:59:00+09:00",
    "body": "STEP1は無料。STEP2は有償1,400個、STEP3は有償2,800個で限定称号も付く。",
    "prio": "高",
-   "why": "無料のSTEP1だけは必ず引く"
+   "why": "無料のSTEP1だけは必ず引く",
+   "url": "https://www.shadow-garden-mog.jp/information/news/gacha-261217-02/?from=ingame"
   },
   {
    "type": "ガチャ",
    "title": "1/5陰の選択ガチャ",
    "pic": {
+    "img": "bn/select.webp",
     "t": "5体から1体確定|陰の選択",
     "f": [
      "c001"
@@ -308,14 +360,16 @@
    },
    "start": "2026-12-10T13:00:00+09:00",
    "end": "2026-12-24T12:59:00+09:00",
-   "body": "選んだSS 5体のうち1体が確定。専用チケットを使用。",
+   "body": "対象の赤属性SSから5体を選び、そのうち1体が確定。専用チケットを使用。一度引くと5体は変えられない。",
    "prio": "高",
-   "why": "チケットは期間後に使えない"
+   "why": "チケットは期間後に使えない",
+   "url": "https://www.shadow-garden-mog.jp/information/other_posts/gacha-261210-03/?from=ingame"
   },
   {
    "type": "ガチャ",
    "title": "ホーリーナイトドリームガチャ",
    "pic": {
+    "img": "bn/holy.webp",
     "t": "ホーリーナイト|ドリーム",
     "f": [
      "c012",
@@ -328,12 +382,14 @@
    "end": "2026-12-31T23:59:00+09:00",
    "body": "シャドウフェスの35体が対象。SS率4.5%、200ptで交換可能(ポイントは1/7 12:59まで)。",
    "prio": "低",
-   "why": "新イベントのキャラを見てからでも間に合う"
+   "why": "新イベントのキャラを見てからでも間に合う",
+   "url": "https://www.shadow-garden-mog.jp/information/gacha-261217-01/?from=ingame"
   },
   {
    "type": "ガチャ",
    "title": "イオタ ピックアップガチャ",
    "pic": {
+    "img": "bn/iota.webp",
     "t": "ピックアップ|イオタ",
     "f": [
      "c184"
@@ -348,12 +404,14 @@
    "end": "2026-12-24T12:59:00+09:00",
    "body": "100連と250連で、イオタ率50%のSS確定チケット。",
    "prio": "低",
-   "why": "図鑑では恒常キャラなので、後から引ける見込み"
+   "why": "図鑑では恒常キャラなので、後から引ける見込み",
+   "url": "https://www.shadow-garden-mog.jp/information/news/gacha-261203-01/?from=ingame"
   },
   {
    "type": "ガチャ",
    "title": "聖夜の導光ガチャ",
    "pic": {
+    "img": "bn/doukou.webp",
     "t": "ステップアップ|聖夜の導光",
     "i": "star",
     "c": "red"
@@ -363,7 +421,8 @@
    "end": "2026-12-24T12:59:00+09:00",
    "body": "計14,000個でSS 1体が確定。引き切ると「聖夜の福音ガチャ」が出現。",
    "prio": "低",
-   "why": "必要な幻魔石が多い"
+   "why": "必要な幻魔石が多い",
+   "url": "https://www.shadow-garden-mog.jp/information/gacha-261210-01/?from=ingame"
   },
   {
    "type": "ガチャ",
@@ -520,7 +579,7 @@
  "log": [
   {
    "date": "2026-12-24",
-   "text": "イベント、ガチャ、お知らせの横にバナーを追加。"
+   "text": "イベント、ガチャ、お知らせの横に画像を追加。七陰列伝(Hard)のドロップ2倍も追加。"
   },
   {
    "date": "2026-12-23",

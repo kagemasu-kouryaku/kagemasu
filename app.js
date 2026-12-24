@@ -42,13 +42,13 @@ const state=e=>{const n=Date.now();return e.start&&n<+new Date(e.start)?'予定'
 const left=e=>{const s=state(e);if(s==='終了')return'終了';const h=(new Date(s==='予定'?e.start:e.end)-Date.now())/36e5;return (s==='予定'?'開始まで':'残り')+(h>=48?Math.floor(h/24)+'日':h>=1?Math.floor(h)+'時間':'1時間未満')};
 const lc=e=>{const s=state(e);return s==='予定'?'soon':s==='終了'?'end':new Date(e.end)-Date.now()<3*864e5?'left hurry':'left'};
 const span=e=>`${e.start?jst(e.start):E(e.startText)}〜${jst(e.end)}`;
-// 項目の横に置くバナーと小さい絵。公式の告知画像は写さず、キャラの顔か線画と文字で組み立てる
-// pic: t=文字(|で2行)、f=キャラ、i=線画、c=色。ゲーム画面から切り抜いたバナーがあれば src に img/ 以下の名前を書く
+// 項目の横に置く画像。img は公式の告知画像を縮小したもの(img/bn/)。ないときは、キャラの顔か線画と文字で組み立てる
+// pic: img=画像、t=文字(|で2行)、f=キャラ、i=線画、c=色
 const PIC={coin:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7l1.5 3.4 3.5.4-2.600 2.400.7 3.600L12 15l-3.100 1.800.7-3.600L7 10.800l3.500-.4z',bag:'M5 9h14l1 12H4zM8 9c0-7 8-7 8 0M9 14l3 3 3-3',up:'M12 3l7 7h-4v5H9v-5H5zM6 19h12',pen:'M5 3h10l4 4v14H5zM8 9h7M8 13h7M8 17h4',gem:'M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11-3-6z',sword:'M20 3l-1 5L9 18l-3-3L16 5zM4 13l7 7M3 21l4-4',ticket:'M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4zM15 7v10',star:'M12 2l2.500 7.500L22 12l-7.500 2.500L12 22l-2.500-7.500L2 12l7.500-2.500z',flag:'M6 22V3M6 4h13l-3 4 3 4H6',crown:'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16',play:'M3 5h18v14H3zM10 9l5 3-5 3z',tool:'M14 7a4 4 0 015-4l-2 3 1 2 3-1a4 4 0 01-5 4L8 20a2 2 0 01-3-3z'};
 const art=p=>p.f?p.f.map(i=>face(byId[i])).join(''):`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PIC[p.i]}"/></svg>`;
-const banner=p=>!p?'':p.src?`<img class="bn" src="img/${E(p.src)}" alt="" loading="lazy">`:`<div class="bn t-${p.c}" aria-hidden="true"><span class="bt">${p.t.split('|').map((x,i)=>i?`<b class="${[...x].length>6?'long':[...x].length>4?'mid':''}">${E(x)}</b>`:`<small>${E(x)}</small>`).join('')}</span><span class="ba2">${art(p)}</span></div>`;
-const thumb=p=>p?`<span class="th t-${p.c}" aria-hidden="true">${art({...p,f:p.f?.slice(0,1)})}</span>`:'';
-const item=e=>`<article class="ev" id="e-${S.items.indexOf(e)}">${banner(e.pic)}<div class="hd"><h3>${E(e.title)}</h3><div class="when">${span(e)}<span class="lim ${lc(e)}">${left(e)}</span></div></div><div class="tx"><p>${hl(e.body)}</p><p class="why"><span class="pr ${e.prio}">優先度 ${e.prio}</span>${E(e.why)}</p>${e.chars||e.x?`<p class="go">${(e.chars||[]).map(i=>`<a href="#${i}">${E(byId[i].name)}の性能</a>`).join('')}${e.x?`<a href="https://x.com/ShadowgardenMoG/status/${e.x}" target="_blank" rel="noopener">公式Xの告知</a>`:''}</p>`:''}</div></article>`;
+const banner=p=>!p?'':p.img?`<img class="bn pic" src="img/${E(p.img)}" alt="" loading="lazy">`:`<div class="bn t-${p.c}" aria-hidden="true"><span class="bt">${p.t.split('|').map((x,i)=>i?`<b class="${[...x].length>6?'long':[...x].length>4?'mid':''}">${E(x)}</b>`:`<small>${E(x)}</small>`).join('')}</span><span class="ba2">${art(p)}</span></div>`;
+const thumb=p=>!p?'':p.img?`<img class="th" src="img/${E(p.img)}" alt="" loading="lazy">`:`<span class="th t-${p.c}" aria-hidden="true">${art({...p,f:p.f?.slice(0,1)})}</span>`;
+const item=e=>`<article class="ev" id="e-${S.items.indexOf(e)}">${banner(e.pic)}<div class="hd"><h3>${E(e.title)}</h3><div class="when">${span(e)}<span class="lim ${lc(e)}">${left(e)}</span></div></div><div class="tx"><p>${hl(e.body)}</p><p class="why"><span class="pr ${e.prio}">優先度 ${e.prio}</span>${E(e.why)}</p>${e.chars||e.x||e.url?`<p class="go">${(e.chars||[]).map(i=>`<a href="#${i}">${E(byId[i].name)}の性能</a>`).join('')}${e.url||e.x?`<a href="${E(e.url||'https://x.com/ShadowgardenMoG/status/'+e.x)}" target="_blank" rel="noopener">公式の告知</a>`:''}</p>`:''}</div></article>`;
 const sorted=l=>[...l].sort((a,b)=>new Date(a.end)-new Date(b.end));
 const list=(l,none)=>l.length?l.map(item).join(''):`<p class="dim">${none}</p>`;
 const canEdit=()=>db&&owner;
@@ -288,9 +288,9 @@ addEventListener('change',e=>{if(e.target.id==='round'){no[K()]=+e.target.value;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='events'&&document.activeElement?.matches('.calc input'))return;if(v==='guild')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const k=['hp','goal','bonus'].map(i=>[i,$('#'+i)?.value]);const y=scrollY;render();if(v==='events'){for(const [i,x] of k)if(x!=null)$('#'+i).value=x;calc()}scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=017ca069','data/site.json?v=017ca069'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=4895c703','data/site.json?v=4895c703'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=017ca069').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=017ca069`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=4895c703').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=4895c703`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

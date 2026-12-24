@@ -102,10 +102,14 @@ const chars=()=>`<section class="band"><div><h1>キャラ図鑑</h1><div class="
 // 性能。data/perf.json は {id:{order,group,rows:[項目,補足,覚醒前[],覚醒後[]|null],intro}}。totsu は選んだ凸数(-1は覚醒前後を並べる)
 let totsu=-1;
 const KC=k=>/奥義/.test(k)?'k1':/特技/.test(k)?'k2':/特殊/.test(k)?'k3':/魔道具/.test(k)?'k4':'k0';
+// 行動の順番。1と2は特技、Nは通常攻撃。続く通常攻撃は1つにまとめる
+const acts=(s,p)=>`<ol class="act">${s.match(/N+|\d/g).map(x=>x[0]==='N'?`<li class="k0">通常攻撃${x.length>1?` ×${x.length}`:''}</li>`:`<li class="k2"><span>特技${x}</span>${E(p.names['特技'+x])}</li>`).join('')}</ol>`;
+const actRow=(a,b,p)=>`<dl class="acts">${a?`<dt>最初</dt><dd>${acts(a,p)}</dd>`:''}<dt>${a?'その後くり返し':'最初からくり返し'}</dt><dd>${acts(b,p)}</dd></dl>`;
+const action=p=>{const a=p.act;return a?`<h2 class="ph">行動の順番</h2>${actRow(a.a,a.b,p)}${a.alt?`<details class="fold"><summary>別の情報では順番が違います</summary>${actRow(...a.alt,p)}</details>`:''}<p class="dim">2023年ごろの情報です。${a.one?'ほかの情報と見比べられていません。':''}その後の調整で変わっている可能性があります。</p>`:''};
 const perf=p=>{const at=k=>p.order.indexOf(k)+1,li=(l,o)=>`<ul>${l.map(t=>`<li>${hl(t,o)}</li>`).join('')}</ul>`,G=[];
   for(const [k,s,x,y] of p.rows){const n=y?at(k):0,on=n&&totsu>=n;if(G.at(-1)?.k!==k)G.push({k,n:at(k)||(k==='専用魔道具'||k==='魔道具2'?at('魔道具枠'):0),h:''});
     G.at(-1).h+=`${s?`<p class="sub">${E(s)}</p>`:''}${!y?li(x):totsu<0||!n?`<div class="ba"><div><span class="tag">覚醒前</span>${li(x)}</div><div><span class="tag on">覚醒後${n?`(${n}凸)`:'(何凸かは未確認)'}</span>${li(y,nums(x))}</div></div>`:`<span class="tag ${on?'on':''}">${on?`覚醒済み(${n}凸)`:`${n}凸で覚醒`}</span>${li(on?y:x,on?nums(x):null)}`}`}
-  return `<h2 class="ph">性能</h2>${p.intro?`<p>${E(p.intro)}</p>`:''}
+  return `${action(p)}<h2 class="ph">性能</h2>${p.intro?`<p>${E(p.intro)}</p>`:''}
   <div class="filters tot" role="group" aria-label="凸数">${[[-1,'前後を比べる'],...[0,1,2,3,4,5].map(n=>[n,n?n+'凸':'無凸'])].map(([n,t])=>`<button data-totsu="${n}" aria-pressed="${totsu===n}">${t}</button>`).join('')}</div>
   <ol class="ord">${p.order.map((k,i)=>`<li class="${KC(k)} ${totsu<0||totsu>i?'on':''}"><b>${i+1}凸</b> ${E(k)}</li>`).join('')}</ol>
   <p class="legend"><b class="n">数値</b><b class="n df">覚醒で変わる数値</b><b class="up">アップ・回復・軽減</b><b class="dn">ダウン・解除</b><b class="st">状態異常</b><b class="ko">「固有の効果など」</b></p>
@@ -383,9 +387,9 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.chk){dc[f.dataset.ch
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=a89fc904','data/site.json?v=a89fc904'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=3a91dd3b','data/site.json?v=3a91dd3b'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=a89fc904').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=a89fc904`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=3a91dd3b').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=3a91dd3b`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

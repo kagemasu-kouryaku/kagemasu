@@ -1,0 +1,17 @@
+{
+ "id": "./",
+ "name": "カゲマス攻略サイト",
+ "short_name": "カゲマス攻略",
+ "description": "カゲマスの非公式攻略サイト。イベント、ガチャ、キャラ図鑑、便利ツール。",
+ "lang": "ja",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#170d24",
+ "theme_color": "#0f0818",
+ "icons": [
+  {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+  {"src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}

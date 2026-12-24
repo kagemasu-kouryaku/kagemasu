@@ -472,9 +472,25 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=ccda3e50','data/site.json?v=ccda3e50'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=9a0b5785','data/site.json?v=9a0b5785'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=ccda3e50').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=ccda3e50`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=9a0b5785').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=9a0b5785`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
+
+// ---- アプリのように使う(PWA) ----
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const isApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let prompter=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompter=e});
+if(isApp)$('#app-row').hidden=true;
+$('#app-add').onclick=async()=>{if(prompter){prompter.prompt();prompter=null;return}
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),and=/Android/.test(navigator.userAgent);
+  const step=ios?['このページをSafariで開く','共有ボタン(四角から上向きの矢印)を押す','「ホーム画面に追加」を選んで、「追加」を押す']:and?['このページをChromeで開く','右上の「︙」を押す','「ホーム画面に追加」か「アプリをインストール」を選ぶ']:['このページをChromeかEdgeで開く','アドレスバーの右にあるインストールのアイコンを押す','「インストール」を選ぶ'];
+  dlg.innerHTML=`<h2 style="margin:0 0 12px">ホーム画面に追加する</h2><ol class="steps">${step.map(x=>`<li>${x}</li>`).join('')}</ol><p class="dim">一度開いておくと、電波がないときも前回の内容を見られます。</p><div class="links"><button id="cancel">閉じる</button></div>`;$('#cancel').onclick=()=>dlg.close();dlg.showModal()};
+// 開いたままのときは、戻ってきたときに新しい版があるか確かめて知らせる
+const ver=t=>t.match(/app\.js\?v=(\w+)/)?.[1],myVer=ver(document.documentElement.innerHTML);let seen=Date.now();
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!myVer||Date.now()-seen<6e5)return;seen=Date.now();
+  fetch('./',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=ver(t);if(v&&v!==myVer)$('#fresh').hidden=false}).catch(()=>{})});
+$('#reload').onclick=()=>location.reload();
 }

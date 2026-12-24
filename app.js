@@ -140,12 +140,19 @@ const warLive=b=>b.kind==='殲滅戦'&&state(b)!=='終了';
 const SH='kagemasu-boss-shut';let shut='';try{shut=localStorage.getItem(SH)||''}catch{}
 document.addEventListener('toggle',e=>{const i=e.target.dataset?.boss;if(!i)return;shut=e.target.open?'':i;try{localStorage.setItem(SH,shut)}catch{}},true);
 const warBoss=()=>S.bosses.filter(warLive).map(b=>`<details class="fold" data-boss="${b.id}" ${shut===b.id?'':'open'}><summary>ボス情報</summary>${boss(b)}</details>`).join('');
-const boss=b=>{const a=add.bosses[b.id]||{},v=k=>a[k]||b[k],cols=[['ボス','boss'],['属性','attr'],['HP','hp'],['スコアの目安','score']].filter(x=>v(x[1]));
-  return `<article class="boss" id="b-${b.id}"><h3>${E(b.event)}</h3><p class="dim">${E(b.kind)} ・ ${span(b)} ・ ${left(b)}</p>
-  ${cols.length?`<div class="scroll"><table class="stack"><thead><tr>${cols.map(([l])=>`<th>${l}</th>`).join('')}</tr></thead><tbody><tr>${cols.map(([l,k])=>`<td data-l="${l}">${k==='attr'?`<b class="at ${E(v(k))}">${E(v(k))}</b>`:E(v(k))}</td>`).join('')}</tr></tbody></table></div>`:''}
-  ${b.traits.length?`<ul class="traits">${b.traits.map(t=>{const i=t.indexOf(': ');return `<li>${i>0?`<b class="cond">${hl(t.slice(0,i))}</b>${hl(t.slice(i+2))}`:hl(t)}</li>`}).join('')}</ul>`:''}
-  ${b.bonus.length?`<p><b>スコアボーナスの対象</b></p><div class="bon">${b.bonus.map(([i,p])=>card(byId[i],'+'+p)).join('')}</div>`:''}
-  ${a.memo?`<p style="white-space:pre-wrap">${E(a.memo)}</p>`:''}${b.note?`<p class="dim">${E(b.note)}</p>`:''}
+// ボス情報。groups は [見出し,[[good|bad,いつ,効果]]]、traits は「条件: 効果」の文の一覧。rates は凸数ごとのボーナス
+const nm=h=>h.replace(/[ァ-ヶー・一-龠]+\[[^\]<]+\]/g,'<b class="nm">$&</b>');
+const trait=t=>{const i=t.indexOf(': ');return `<li>${i>0?`<b class="cond">${hl(t.slice(0,i))}</b>${nm(hl(t.slice(i+2)))}`:nm(hl(t))}</li>`};
+const boss=b=>{const a=add.bosses[b.id]||{},v=k=>a[k]||b[k],hp=v('hp'),at=v('attr'),live=state(b)==='開催中';
+  const st=[at&&['属性',`<b class="at ${E(at)}">${E(at)}</b>`],b.adv&&['推奨属性',`<b class="at ${b.adv}">${b.adv}</b>`],b.power&&['推奨戦力',`<b>${E(b.power)}</b>`],v('score')&&['スコアの目安',`<b>${E(v('score'))}</b>`]].filter(Boolean);
+  return `<article class="boss" id="b-${b.id}"><div class="bhead ${b.adv||''}"><p class="bev"><span class="tag ${live?'on':''}">${state(b)}</span>${v('boss')?E(b.event):''}</p>${b.img?`<img src="img/${E(b.img)}" alt="${E(v('boss'))}" width="350" height="272">`:''}<div class="btxt ${b.img?'':'w'}"><h3>${E(v('boss')||b.event)}</h3><p class="dim">${E(b.kind)} ・ ${span(b)}${state(b)==='終了'?'':` ・ <b class="lf">${left(b)}</b>`}</p>${st.length?`<ul class="bst">${st.map(([l,x])=>`<li><span>${l}</span>${x}</li>`).join('')}</ul>`:''}</div>
+  ${hp?`<div class="bhp"><span>HP${b.hpOf?`<small>${E(b.hpOf)}</small>`:''}</span><b>${typeof hp==='number'?jp(hp):E(hp)}</b></div>`:''}</div>
+  ${(b.groups||[]).map(([t,l])=>`<h4>${E(t)}</h4><ul class="gim">${l.map(([k,w,x])=>`<li class="${k}"><span class="kd">${k==='good'?'有利':'注意'}</span><p><b class="cond">${E(w)}</b>${nm(hl(x))}</p></li>`).join('')}</ul>`).join('')}
+  ${b.traits.length?`<ul class="traits">${b.traits.map(trait).join('')}</ul>`:''}
+  ${b.bonus.length?`<h4>スコアボーナスの対象</h4><div class="bon">${b.bonus.map(([i,p])=>card(byId[i],'').replace(/<\/a>$/,`<em>+${E(p)}</em></a>`)).join('')}</div>`:''}
+  ${b.rates?`<details class="rt"><summary>凸数ごとのボーナス</summary><div class="scroll"><table><thead><tr><th></th>${b.rates[0][2].map((_,i)=>`<th>${i?i+'凸':'無凸'}</th>`).join('')}</tr></thead><tbody>${b.rates.map(([w,k,l])=>`<tr class="${k==='スコア'?'s':''}"><th>${E(w)}<small>${E(k)}</small></th>${l.map(x=>`<td>${x}%</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`:''}
+  ${a.memo?`<p style="white-space:pre-wrap">${E(a.memo)}</p>`:''}${b.note?`<p class="dim bnote">${E(b.note)}</p>`:''}
+  ${b.kind==='季節イベ'&&live?'<div class="links"><a class="btn" href="#tools">最大スコアに必要なダメージを計算</a></div>':''}
   ${canEdit()?`<div class="links"><button data-edit="bosses" data-id="${b.id}">ボス情報を入力</button></div>`:''}</article>`};
 const events=()=>{const on=S.items.filter(e=>state(e)!=='終了'),ev=sorted(on.filter(e=>e.type!=='ガチャ')),ga=sorted(on.filter(e=>e.type==='ガチャ'));
   const bs=S.bosses.filter(b=>b.kind!=='殲滅戦'),now=bs.filter(b=>state(b)!=='終了'),past=bs.filter(b=>state(b)==='終了');
@@ -401,9 +408,9 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.chk){dc[f.dataset.ch
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=5558f35e','data/site.json?v=5558f35e'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=70a6387e','data/site.json?v=70a6387e'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=5558f35e').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=5558f35e`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=70a6387e').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=70a6387e`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

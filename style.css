@@ -224,3 +224,4 @@ img.bn.pic{container-type:normal;height:auto;aspect-ratio:auto;border:0;backgrou
 #ga .band{padding:4px 0 26px;background:none}#ga .band:last-child{padding-bottom:6px}#ga .chips:empty{display:none}
 body{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}.steps{margin:0 0 12px;padding-left:1.4em}.steps li{padding:4px 0}
 #fresh{position:fixed;inset:auto 12px calc(76px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;justify-content:center;gap:12px;width:fit-content;margin-inline:auto;padding:8px 8px 8px 16px;border:1px solid var(--hot);border-radius:12px;background:var(--deep)}#fresh[hidden]{display:none}
+.sumimg{display:block;width:100%;height:auto;margin-bottom:10px;border-radius:8px}.boss .links{align-items:center}

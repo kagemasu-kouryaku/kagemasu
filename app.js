@@ -156,7 +156,7 @@ const boss=b=>{const a=add.bosses[b.id]||{},v=k=>a[k]||b[k],hp=v('hp'),at=v('att
   ${b.bonus.length?`<h4>スコアボーナスの対象</h4><div class="bon">${b.bonus.map(([i,p])=>card(byId[i],'').replace(/<\/a>$/,`<em>+${E(p)}</em></a>`)).join('')}</div>`:''}
   ${b.rates?`<details class="rt"><summary>凸数ごとのボーナス</summary><div class="scroll"><table><thead><tr><th></th>${b.rates[0][2].map((_,i)=>`<th>${i?i+'凸':'無凸'}</th>`).join('')}</tr></thead><tbody>${b.rates.map(([w,k,l])=>`<tr class="${k==='スコア'?'s':''}"><th>${E(w)}<small>${E(k)}</small></th>${l.map(x=>`<td>${x}%</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`:''}
   ${a.memo?`<p style="white-space:pre-wrap">${E(a.memo)}</p>`:''}${b.note?`<p class="dim bnote">${E(b.note)}</p>`:''}
-  ${b.kind==='季節イベ'&&live?'<div class="links"><a class="btn" href="#tools">最大スコアに必要なダメージを計算</a></div>':''}
+  ${b.kind==='季節イベ'&&live||b.sum?`<div class="links">${b.kind==='季節イベ'&&live?'<a class="btn" href="#tools">最大スコアに必要なダメージを計算</a>':''}${b.sum?`<button class="more" data-sum="${b.id}">まとめ画像を見る</button>`:''}</div>`:''}
   ${canEdit()?`<div class="links"><button data-edit="bosses" data-id="${b.id}">ボス情報を入力</button></div>`:''}</article>`};
 // ミツゴシ商会。items は [品名,個数]、cols と rows は比較表、extra は [見出し,[[品名,個数]]]
 const goods=l=>`<ul class="goods">${l.map(([n,q])=>`<li><span>${E(n)}</span><b>${E(q)}</b></li>`).join('')}</ul>`;
@@ -441,6 +441,7 @@ const edit=(col,id)=>{const cur=(id&&add[col][id])||{},t=col==='chars'?`${byId[i
 const keep=()=>{save();const y=scrollY;drawGa();scrollTo(0,y)};
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.goto){const t=document.querySelector(`[data-keep=${d.goto}]`);t.open=true;t.scrollIntoView({block:'start'});t.querySelector('summary').focus({preventScroll:true});return}
+  if(d.sum){const x=S.bosses.find(q=>q.id===d.sum);dlg.innerHTML=`<img class="sumimg" src="img/${E(x.sum[0])}" width="${x.sum[1]}" height="${x.sum[2]}" alt="${E(x.event)}のボスとスコアのまとめ画像"><p class="dim">画像を長押し(PCは右クリック)すると保存できます。</p><div class="links"><button id="cancel">閉じる</button></div>`;$('#cancel').onclick=()=>dlg.close();dlg.showModal();dlg.scrollTop=0;return}
   if(d.gk){setK(d.gk);return}
   if(d.gp){if(d.gp==='reset'){clearSim();drawSim()}else if(d.gp==='swap')swap();else doPull(d.gp);return}
   if(d.at){dc.at=d.at;for(const x of b.parentElement.children)x.setAttribute('aria-pressed',x===b);keepDc();calcD();return}
@@ -472,10 +473,10 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=9a0b5785','data/site.json?v=9a0b5785'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=96f8bfbb','data/site.json?v=96f8bfbb'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=9a0b5785').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=9a0b5785`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=96f8bfbb').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=96f8bfbb`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

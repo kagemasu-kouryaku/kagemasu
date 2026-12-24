@@ -166,7 +166,10 @@ const records=kind=>{const l=Object.entries(add.rankings).filter(([,r])=>r.kind=
   :`<div class="empty"><h3>追加した記録はまだありません</h3><p>${dbState==='wait'?'保存済みの記録を読み込んでいます。':dbState==='none'?'保存済みの記録を読み込めませんでした。claude.aiにログインして開くと表示されます。':kind==='殲滅戦'?'成績表にない回の順位を追加できます。同じギルド名で2回分以上たまると、推移のグラフも出ます。':'成績表にない回の順位を追加できます。'}</p></div>`}
   ${canEdit()?'<div class="links"><button class="pri" data-edit="rankings">順位を追加</button></div>':''}`};
 const seasonPage=()=>`<section class="band"><div><h1>季節イベのランキング</h1><p class="dim" style="margin:8px 0 20px">ギルド名を押すと、そのギルドの分析が開きます。</p>${season()}</div></section>`;
-const senmetsu=()=>`<section class="band"><div><h1>魔界殲滅戦争</h1><p class="dim" style="margin-top:8px">${E(S.nextWar)}</p>${warBoss()}<h3 style="margin-top:34px">お試しバトル</h3><p style="margin-top:8px;max-width:44em">エントリー、マッチング、集計の期間(3日目を除く)に、エントリー画面の左上からボスと試しに戦えます。階層レベルやバフを変えられ、新キャラを借りて使うこともできます。</p><details class="fold"><summary>過去の階層ボスの属性(確認できた回)</summary><ul class="news">${S.warBoss.map(b=>`<li>第${b.no}回 <span class="at ${b.attr}">${b.attr}属性</span> <span class="dim">有利: ${b.adv}</span></li>`).join('')}</ul></details></div></section>
+// 殲滅戦の日程。公式の日程カレンダーから。終わった回は自動で消える
+const day=t=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(t));
+const warDates=()=>{const l=S.warDates.filter(w=>state(w)!=='終了');return `<h2 style="margin-top:22px">開催日程</h2>${l.length?`<ul class="rows wd">${l.map(w=>`<li><b>第${w.no}回</b><span>${day(w.start)}〜${day(+new Date(w.end)-1)}</span><b class="lim ${lc(w)}">${left(w)}</b></li>`).join('')}</ul>`:'<p class="dim">次回の日程はまだ発表されていません。</p>'}<p class="dim" style="margin-top:10px">対戦は20時、21時、22時、23時のどれか1時間です。<a href="https://www.shadow-garden-mog.jp/guildbattle-calendar/" target="_blank" rel="noopener">公式の日程表からGoogleカレンダーに登録</a></p>`};
+const senmetsu=()=>`<section class="band"><div><h1>魔界殲滅戦争</h1>${warDates()}${warBoss()}<h3 style="margin-top:34px">お試しバトル</h3><p style="margin-top:8px;max-width:44em">エントリー、マッチング、集計の期間(3日目を除く)に、エントリー画面の左上からボスと試しに戦えます。階層レベルやバフを変えられ、新キャラを借りて使うこともできます。</p><details class="fold"><summary>過去の階層ボスの属性(確認できた回)</summary><ul class="news">${S.warBoss.map(b=>`<li>第${b.no}回 <span class="at ${b.attr}">${b.attr}属性</span> <span class="dim">有利: ${b.adv}</span></li>`).join('')}</ul></details></div></section>
   <section class="band field"><div><h2>ギルド順位</h2><p class="dim" style="margin:-6px 0 18px">ギルド名を押すと、そのギルドの分析が開きます。</p>${pickRound('war')}<div id="board" style="margin-top:18px"></div>
   <p class="dim" style="margin-top:14px">「最高順位を更新」は、100位以内の記録どうしで比べています。3日間の合計による上位100ギルドの記録です。第51回は上位50ギルドだけです。第40回は不具合があり、再開催も見送られたため記録がありません。第50回以前の開催時期は推定です。${NOTE}</p></div></section>
   `;
@@ -288,9 +291,9 @@ addEventListener('change',e=>{if(e.target.id==='round'){no[K()]=+e.target.value;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='events'&&document.activeElement?.matches('.calc input'))return;if(v==='guild')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const k=['hp','goal','bonus'].map(i=>[i,$('#'+i)?.value]);const y=scrollY;render();if(v==='events'){for(const [i,x] of k)if(x!=null)$('#'+i).value=x;calc()}scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=4895c703','data/site.json?v=4895c703'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=d01eaf4a','data/site.json?v=d01eaf4a'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=4895c703').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=4895c703`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=d01eaf4a').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=d01eaf4a`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

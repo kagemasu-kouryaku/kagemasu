@@ -137,3 +137,4 @@ h1{color:#fff}h2{color:var(--moon)}
 img.bn.pic{container-type:normal;height:auto;aspect-ratio:auto;border:0;background:none;align-self:start}
 .th{width:84px;height:36px}img.th{height:auto;background:none;border-radius:4px}.th .face{width:auto;height:36px}.th svg{width:26px}
 @media(max-width:760px){.rows .hitrow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:4px 14px;padding:10px 12px}.rows .hitrow>.th{grid-row:1/3;align-self:center}.rows .hitrow>.lim{justify-self:start}}
+.wd{max-width:560px}.wd li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:8px}.wd .lim{margin-left:auto}

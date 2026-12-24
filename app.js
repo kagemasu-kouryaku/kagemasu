@@ -75,18 +75,29 @@ const tops=()=>{const el=$('#tops');if(!el)return;el.innerHTML=['season','war'].
   const t=x.rows.filter(r=>r[0]===n.no&&r[1]<=3);
   return `<div><h3>${KN[k]} 第${n.no}回</h3><p class="dim">${E(roundText(k,n))}</p><ol class="board mini">${t.map(r=>`<li>${rk(r[1])}<button class="lk" data-guild="${r[2]}" data-k="${k}">${E(r[3])}</button><div class="pt">${r[4].toLocaleString('ja-JP')}</div></li>`).join('')}</ol><a class="btn" href="#${k==='war'?'senmetsu':'season'}">過去の順位も見る</a></div>`}).join('')};
 const row=e=>`<li><button class="hitrow" data-jump="events:e-${S.items.indexOf(e)}">${thumb(e.pic)}<span>${E(e.title)}<span class="dim">${span(e)}</span></span><b class="lim ${lc(e)}">${left(e)}</b></button></li>`;
+// トップの一番上。左に季節イベ、右に殲滅戦。開催中のものを優先し、なければ次の予定を出す
+const nextOf=l=>l.filter(e=>state(e)!=='終了').sort((a,b)=>new Date(a.start)-new Date(b.start))[0];
+const mainEv=()=>[['季節イベ',nextOf(S.hps),x=>`events:b-${S.bosses.find(b=>b.event===x.event)?.id}`,x=>x.event],['殲滅戦',nextOf(S.warDates),()=>'senmetsu:',x=>`第${x.no}回 魔界殲滅戦争`]];
+const duo=()=>mainEv().map(([k,x,to,name])=>{if(!x)return `<div class="mc"><span class="mk">${k}</span><p class="dim">次の開催はまだ発表されていません。</p></div>`;
+  const on=state(x)==='開催中',m=left(x).match(/^(開始まで|残り)(\d*)(.+)$/);
+  return `<button class="mc ${on?'on':''}" data-jump="${to(x)}"><span class="mk">${k}<b>${on?'開催中':'開催予定'}</b></span>${banner(x.img?{img:x.img}:{t:'ギルド対抗戦|魔界殲滅戦争',i:'sword',c:'red'})}<span class="mn">${E(name(x))}</span><span class="mt">${on?'残り':'開始まで'}<b>${m[2]}</b>${m[3]}</span><span class="md">${day(x.start)}〜${day(+new Date(x.end)-1)}</span></button>`}).join('');
+setInterval(()=>{const el=$('#duo');if(el)el.innerHTML=duo()},60000);
+// トップに出す数。恒常のガチャは後ろに回す
+const TOPN=3,PR={高:0,中:1,低:2},always=e=>/プレミアムガチャ|恒常/.test(e.title);
+const pickTop=l=>[...l].sort((a,b)=>(state(a)==='予定')-(state(b)==='予定')||always(a)-always(b)||PR[a.prio]-PR[b.prio]||new Date(a.end)-new Date(b.end)).slice(0,TOPN);
+const topList=(t,l,to,none)=>`<div><div class="hl"><h2>${t}</h2><button class="more" data-jump="${to}">一覧はこちら</button></div>${l.length?`<ul class="rows">${pickTop(l).map(row).join('')}</ul>`:`<p class="dim">${none}</p>`}</div>`;
 // トップに並べるキャラ。トップを開くたびに選び直す
 let wall=null;const pickWall=()=>{const a=C.filter(c=>c.img!=null);for(let i=0;i<12&&i<a.length;i++){const j=i+Math.floor(Math.random()*(a.length-i));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,12)};
 const newsLi=n=>`<li class="nw">${thumb(n.pic)}<div><time>${E(n.date)}</time>${n.url?`<a href="${E(n.url)}">${E(n.title)}</a>`:E(n.title)}</div></li>`;
 const home=()=>{
-  const ev=S.items.filter(e=>e.type!=='ガチャ'),live=sorted(ev.filter(e=>state(e)==='開催中')),soon=ev.filter(e=>state(e)==='予定').sort((a,b)=>new Date(a.start)-new Date(b.start)),ga=S.items.filter(e=>e.type==='ガチャ'&&state(e)==='開催中').length;
+  // 一番上に出している季節イベと殲滅戦は、下の一覧から外す
+  const up=mainEv().map(([,x,,name])=>x&&name(x)),live=S.items.filter(e=>state(e)==='開催中'&&!up.includes(e.title)),isG=e=>e.type==='ガチャ';
   wall??=pickWall();
-  return `<section class="hero"><div class="wall">${wall.map(c=>`<a href="#${c.id}" title="${E(c.name)} ${E(c.title)}">${face(c)}</a>`).join('')}</div><div class="txt"><h1>カゲマス攻略サイト</h1><p>情報は${E(S.asof)}時点、時刻は日本時間です。</p>${finder('キャラ・イベント・ギルドを検索')}</div></section>
-  <section class="band"><div class="two"><div><h2>開催中のイベント</h2>${live.length?`<ul class="rows">${live.map(row).join('')}</ul>`:'<p class="dim">開催中のイベントは登録されていません。</p>'}
-  ${soon.length?`<h3 style="margin-top:28px">これから始まる</h3><ul class="rows">${soon.map(row).join('')}</ul>`:''}<div class="links"><a class="btn" href="#events">イベントの詳細とボス情報</a>${ga?`<button data-jump="events:gacha">開催中のガチャ ${ga}件</button>`:''}</div></div>
-  <div><h2>最新のギルド順位</h2><div id="tops"></div></div></div></section>
+  return `<section class="hero"><div class="wall">${wall.map(c=>`<a href="#${c.id}" title="${E(c.name)} ${E(c.title)}">${face(c)}</a>`).join('')}</div><div class="txt"><h1>カゲマス攻略サイト</h1><p>情報は${E(S.asof)}時点、時刻は日本時間です。</p></div><div id="duo">${duo()}</div></section>
+  <section class="band"><div class="two tl2">${topList('開催中のイベント',live.filter(e=>!isG(e)),'events:','開催中のイベントは登録されていません。')}${topList('開催中のガチャ',live.filter(isG),'events:gacha','開催中のガチャは登録されていません。')}</div></section>
   <section class="band field"><h2>最新キャラ</h2><div class="new">${S.newChars.map(n=>card(n.id?byId[n.id]:n,(n.soon?'近日登場。':'')+n.when)).join('')}</div><div class="links"><a class="btn" href="#chars">キャラ図鑑 ${C.length}体</a></div></section>
-  <section class="band"><div class="two"><div><h2>最新のお知らせ</h2><ul class="news">${S.news.slice(0,6).map(newsLi).join('')}</ul>${S.news.length>6?`<details><summary>以前のお知らせ</summary><ul class="news">${S.news.slice(6).map(newsLi).join('')}</ul></details>`:''}</div>
+  <section class="band"><div><h2>最新のギルド順位</h2><div id="tops"></div></div></section>
+  <section class="band deep"><div class="two"><div><h2>最新のお知らせ</h2><ul class="news">${S.news.slice(0,6).map(newsLi).join('')}</ul>${S.news.length>6?`<details><summary>以前のお知らせ</summary><ul class="news">${S.news.slice(6).map(newsLi).join('')}</ul></details>`:''}</div>
   <div><h2>サイトの更新履歴</h2><ul class="news">${S.log.slice(0,3).map(l=>`<li><time>${E(l.date)}</time>${E(l.text)}</li>`).join('')}</ul>${S.log.length>3?`<details><summary>以前の更新</summary><ul class="news">${S.log.slice(3).map(l=>`<li><time>${E(l.date)}</time>${E(l.text)}</li>`).join('')}</ul></details>`:''}</div></div></section>`;
 };
 
@@ -388,9 +399,9 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.chk){dc[f.dataset.ch
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=753a50a2','data/site.json?v=753a50a2'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=5379c9d2','data/site.json?v=5379c9d2'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=753a50a2').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=753a50a2`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=5379c9d2').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=5379c9d2`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

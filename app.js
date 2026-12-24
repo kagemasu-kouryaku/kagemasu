@@ -140,7 +140,7 @@ const events=()=>{const on=S.items.filter(e=>state(e)!=='終了'),ev=sorted(on.f
 // 必要ダメージ=HP×((目標スコア÷(1+ボーナス)-20,000)÷280,000)。最大スコアは600,000
 const MAX=600000,num=v=>v.trim()===''?NaN:Number(v.normalize('NFKC').replace(/[,\s%]/g,'')),jp=n=>n.toLocaleString('ja-JP');
 const oku=n=>{const m=Math.round(n/1e4),o=Math.floor(m/1e4),r=m%1e4;return (o?o+'億':'')+(r||!o?jp(r)+'万':'')};
-const sc={no:null,hp:'',goal:jp(MAX),bonus:'50',dmg:'',tab:null,open:{tool:true,list:true}};
+const sc={no:null,hp:'',goal:jp(MAX),bonus:'50',dmg:'',tab:null,open:{tool:true,list:true,atk:false}};
 const LT='kagemasu-tool';try{const v=JSON.parse(localStorage.getItem(LT));if(v){sc.bonus=v.bonus??'50';Object.assign(sc.open,v.open)}}catch{}
 const keepSc=()=>{try{localStorage.setItem(LT,JSON.stringify({bonus:sc.bonus,open:sc.open}))}catch{}};
 const need=(b,g)=>Math.max(0,(g/(1+b/100)-20000)/280000);
@@ -148,6 +148,7 @@ const pickHp=n=>{sc.no=n;const h=S.hps.find(x=>x.no===n).hp;sc.hp=h?jp(h):''};
 const tools=()=>{if(sc.no==null)pickHp((S.hps.find(x=>x.hp&&state(x)!=='終了')||S.hps.find(x=>x.hp)||S.hps[0]).no);
   const x=S.hps.find(h=>h.no===sc.no),wait=S.hps.filter(h=>!h.hp&&state(h)!=='終了'&&h!==x);
   return `<section class="band"><div class="tools"><h1>便利ツール</h1><p class="dim" style="margin:8px 0 20px">見出しを押すと開いたり閉じたりします。</p>
+  <div class="links tjump"><button data-goto="tool">最大スコア計算</button><button data-goto="atk">ダメージ計算</button></div>
   <details class="tool" data-keep="tool" ${sc.open.tool?'open':''}><summary><b>季節イベの最大スコア計算</b><span class="dim">最大スコア${jp(MAX)}に必要なダメージ</span></summary>
   <div class="tl"><div>
    <div class="schead">${x.img?`<img src="img/${E(x.img)}" alt="" width="400" height="163">`:''}<label>イベント<select id="hpno">${S.hps.map(h=>`<option value="${h.no}" ${h===x?'selected':''}>${E(h.event)}${h.hp?'':'(HP未確認)'}</option>`).join('')}</select></label></div>
@@ -160,7 +161,7 @@ const tools=()=>{if(sc.no==null)pickHp((S.hps.find(x=>x.hp&&state(x)!=='終了')
    <label class="mydmg">自分の与ダメージから、今のスコアを見る<input id="dmg" inputmode="numeric" placeholder="例: 200,000,000" value="${E(sc.dmg)}"></label><div id="mine"></div>
   </div></div>
   <details class="sub" data-keep="list" ${sc.open.list?'open':''}><summary>ボーナス別の早見表(0〜99%)</summary><div id="sct"></div></details>
-  <p class="dim" style="margin-top:14px">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></details></div></section>`};
+  <p class="dim" style="margin-top:14px">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></details>${dmgTool()}</div></section>`};
 const calc=()=>{const hp=num(sc.hp),g=num(sc.goal),b=num(sc.bonus),d=num(sc.dmg),o=$('#out'),t=$('#sct');if(!o)return;
   const okB=b>=0,okH=hp>0&&g>0;if(okB)$('#slide').value=b;
   if(!okH||!okB){o.innerHTML=`<p class="dim">${!okB?'スコアボーナス':hp>0?'目標スコア':'ボスのHP'}を入れると、必要なダメージが出ます。</p>`;$('#mine').innerHTML=''}
@@ -174,6 +175,30 @@ const calc=()=>{const hp=num(sc.hp),g=num(sc.goal),b=num(sc.bonus),d=num(sc.dmg)
   t.innerHTML=`<div class="sctabs" role="group" aria-label="表に出すボーナス">${[0,1,2,3,4].map(i=>`<button class="g${i}" data-sct="${i}" aria-pressed="${i===tab}">${i*20}〜${i*20+19}</button>`).join('')}</div><div class="sct">${[0,1,2,3,4].map(i=>`<table class="g${i} ${i===tab?'on':''}"><thead><tr class="gh"><th colspan="3">${i*20}〜${i*20+19}%</th></tr><tr><th>ボーナス</th><th>必要ダメージ</th><th>HP比</th></tr></thead><tbody>${Array.from({length:20},(_,k)=>i*20+k).map(k=>`<tr class="${okB&&Math.floor(b)===k?'me':''}"><th>${k}%</th><td>${jp(Math.ceil(hp*need(k,g)-1e-6))}</td><td>${(need(k,g)*100).toFixed(2)}%</td></tr>`).join('')}</tbody></table>`).join('')}</div>`};
 const setB=v=>{sc.bonus=String(v);sc.tab=null;keepSc();calc()};
 addEventListener('toggle',e=>{const k=e.target.dataset?.keep;if(k){sc.open[k]=e.target.open;keepSc()}},true);
+
+// ---- 便利ツール: ダメージ計算 ----
+// (攻撃力×攻撃バフ×属性-敵防御力×防御バフ)×与ダメ×被ダメ×スキル倍率×乱数。同じ枠のバフは足し算。クリティカルは式が不明なので入れない
+const LD='kagemasu-dmg',ATT=[['1.5','有利'],['1','等倍'],['0.75','不利']],RND=.05;
+const BUF=[['ab','攻撃力',1],['db','敵の防御力',-1],['gb','与ダメージ',1],['tb','敵の被ダメ',1]];
+const dc={atk:'',def:'',sk:'100',at:'1',ab:'',db:'',gb:'',tb:'',dir:{ab:1,db:-1,gb:1,tb:1}};
+try{const v=JSON.parse(localStorage.getItem(LD));if(v)Object.assign(dc,v,{dir:{...dc.dir,...v.dir}})}catch{}
+const keepDc=()=>{try{localStorage.setItem(LD,JSON.stringify(dc))}catch{}};
+const dmgOf=v=>(v.atk*Math.max(0,1+v.ab/100)*v.at-v.def*Math.max(0,1+v.db/100))*Math.max(0,1+v.gb/100)*Math.max(0,1+v.tb/100)*v.sk/100;
+const dmgTool=()=>`<details class="tool" data-keep="atk" ${sc.open.atk?'open':''}><summary><b>ダメージ計算</b><span class="dim">1回の攻撃で出るダメージの目安(クリティカルなし)</span></summary>
+  <div class="tl"><div>
+   <div class="calc c2"><label>攻撃力<input data-d="atk" inputmode="numeric" placeholder="例: 50,000" value="${E(dc.atk)}"></label><label>敵の防御力<input data-d="def" inputmode="numeric" placeholder="空欄なら0" value="${E(dc.def)}"></label></div>
+   <div class="bo"><span class="lb">属性</span><div class="seg" role="group" aria-label="属性">${ATT.map(([v,t])=>`<button data-at="${v}" aria-pressed="${dc.at===v}">${t}<small>×${v}</small></button>`).join('')}</div></div>
+   <label class="bo">スキル倍率<span class="pc sm"><input data-d="sk" inputmode="decimal" value="${E(dc.sk)}"><i>%</i></span><span class="dim">通常攻撃は100%です。</span></label>
+   <div class="bo"><span class="lb">バフとデバフ(同じ種類は足した合計)</span>${BUF.map(([k,t])=>`<div class="bf"><label for="d-${k}">${t}</label><button data-dir="${k}" aria-label="${t}のアップとダウンを切り替える">${dirT(k)}</button><span class="pc sm"><input id="d-${k}" data-d="${k}" inputmode="decimal" placeholder="0" value="${E(dc[k])}"><i>%</i></span></div>`).join('')}<p class="dim">「アップ」「ダウン」は押すと切り替わります。ストコンの「ダメージ倍率+」は与ダメージに足してください。</p></div>
+  </div><div><div id="dout" class="res" aria-live="polite"></div></div></div>
+  <p class="dim" style="margin-top:14px">ダメージ=(攻撃力×攻撃バフ×属性−敵の防御力×防御バフ)×与ダメージ×被ダメージ×スキル倍率×乱数(0.95〜1.05)。2023年1月時点の式なので、今のゲームとは違う可能性があります。クリティカルは計算方法が分からないため、入れていません。</p></details>`;
+const dirT=k=>dc.dir[k]>0?'<span class="mv up">▲</span>アップ':'<span class="mv dn">▼</span>ダウン';
+const calcD=()=>{const o=$('#dout');if(!o)return;const v={at:+dc.at};let bad='';
+  for(const [k,t] of [['atk','攻撃力'],['def','敵の防御力'],['sk','スキル倍率'],...BUF]){const n=dc[k].trim()===''&&k!=='atk'&&k!=='sk'?0:num(dc[k]);if(!(n>=0))bad||=t;v[k]=dc.dir[k]?n*dc.dir[k]:n}
+  if(bad||!v.atk){o.innerHTML=`<p class="dim">${bad||'攻撃力'}を数字で入れると、ダメージが出ます。</p>`;return}
+  const n=dmgOf(v);if(n<=0){o.innerHTML='<p class="dim">この条件では、式の結果が0以下になります。攻撃力が敵の防御力を下回っているか、ダウンが100%以上か、スキル倍率が0です。</p>';return}
+  const up=[['攻撃力のバフ+10%',{ab:v.ab+10}],v.def&&v.db>-100&&['敵の防御力−10%',{db:Math.max(-100,v.db-10)}],['与ダメージ+10%',{gb:v.gb+10}],['敵の被ダメ+10%',{tb:v.tb+10}],v.at<1.5&&['有利属性で攻撃',{at:1.5}]].filter(Boolean).map(([t,c])=>[t,dmgOf({...v,...c})]).sort((a,b)=>b[1]-a[1]);
+  o.innerHTML=`<p class="dim">ダメージの目安</p><p class="out">${jp(Math.round(n))}</p><p><span class="dim">乱数の幅</span> <b>${jp(Math.floor(n*(1-RND)))}〜${jp(Math.floor(n*(1+RND)))}</b></p><p class="dim" style="margin-top:14px">ここから1つだけ変えると(伸びる順)</p><ul>${up.map(([t,m])=>`<li><span>${t}</span><b>${jp(Math.round(m))}</b><span class="mv up">+${((m/n-1)*100).toFixed(1)}%</span></li>`).join('')}</ul>`};
 
 // 順位表とグラフに薄く重ねるサイト名。転載されたときに出どころがわかるようにする
 const wm=n=>`<div class="wm" aria-hidden="true">${'<span>カゲマス攻略サイト</span>'.repeat(n)}</div>`;
@@ -277,7 +302,7 @@ const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h||
 const render=()=>{const v=view(),c=byId[v];
   main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,guild,tools}[v]||home)();
   for(const a of document.querySelectorAll('nav a')){const k=a.hash.slice(1);if(k===(c?'chars':v)){a.setAttribute('aria-current','page');const n=a.parentElement;if(n.clientWidth)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
-  if(v==='home')tops(); if(v==='chars')grid(); if(v==='tools')calc(); if(v==='season')board(); if(v==='senmetsu'){board();war()} if(v==='guild'){charts();results()}};
+  if(v==='home')tops(); if(v==='chars')grid(); if(v==='tools'){calc();calcD()} if(v==='season')board(); if(v==='senmetsu'){board();war()} if(v==='guild'){charts();results()}};
 let gridY=0,last='';
 const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;t.scrollIntoView();t.classList.add('hitmark')}};
 addEventListener('scroll',()=>{if(view()==='chars'&&last==='chars')go.y=scrollY},{passive:true});
@@ -301,6 +326,9 @@ const edit=(col,id)=>{const cur=(id&&add[col][id])||{},t=col==='chars'?`${byId[i
 
 const keep=()=>{save();const y=scrollY;render();scrollTo(0,y)};
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.goto){const t=document.querySelector(`[data-keep=${d.goto}]`);t.open=true;t.scrollIntoView({block:'start'});t.querySelector('summary').focus({preventScroll:true});return}
+  if(d.at){dc.at=d.at;for(const x of b.parentElement.children)x.setAttribute('aria-pressed',x===b);keepDc();calcD();return}
+  if(d.dir){dc.dir[d.dir]*=-1;b.innerHTML=dirT(d.dir);keepDc();calcD();return}
   if(d.f){const s=flt[d.f];s.has(d.v)?s.delete(d.v):s.add(d.v);const y=scrollY;render();scrollTo(0,y);const t=$('#count').getBoundingClientRect().top;if(t<190&&innerWidth<1000&&y>200)scrollTo(0,scrollY+t-190);main.querySelector(`[data-v="${d.v}"]`)?.focus({preventScroll:true})}
   else if(d.step){const v=Math.max(0,Math.round(((num(sc.bonus)||0)+ +d.step)*100)/100);$('#bonus').value=v;setB(v)}
   else if(d.sct){sc.tab=+d.sct;calc();main.querySelector(`[data-sct="${d.sct}"]`)?.focus({preventScroll:true})}
@@ -320,16 +348,16 @@ addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;con
   else if(d.drop){gs.sel=gs.sel.filter(x=>x.id!==+d.drop);if(gs.focus===+d.drop)gs.focus=gs.sel[0].id;keep()}
   else if(d.add){const id=+d.add;if(gs.sel.length<4&&!gs.sel.some(x=>x.id===id)){gs.sel.push({id,slot:[0,1,2,3].find(i=>!gs.sel.some(x=>x.slot===i))});find='';keep()}}
   else if(d.edit)edit(d.edit,d.id)});
-addEventListener('input',e=>{if(e.target.matches('[data-sq]')){search(e.target.nextElementSibling,e.target.value);return}if(e.target.id==='find'){find=e.target.value;results()}else if(e.target.id==='gq'){gq=e.target.value;board()}else if(e.target.id==='q'){flt.q=e.target.value;grid()}else if(e.target.id==='slide'){$('#bonus').value=e.target.value;setB(e.target.value)}else if(e.target.id==='bonus')setB(e.target.value);else if(['hp','goal','dmg'].includes(e.target.id)){sc[e.target.id]=e.target.value;calc()}});
+addEventListener('input',e=>{if(e.target.dataset.d){dc[e.target.dataset.d]=e.target.value;keepDc();calcD();return}if(e.target.matches('[data-sq]')){search(e.target.nextElementSibling,e.target.value);return}if(e.target.id==='find'){find=e.target.value;results()}else if(e.target.id==='gq'){gq=e.target.value;board()}else if(e.target.id==='q'){flt.q=e.target.value;grid()}else if(e.target.id==='slide'){$('#bonus').value=e.target.value;setB(e.target.value)}else if(e.target.id==='bonus')setB(e.target.value);else if(['hp','goal','dmg'].includes(e.target.id)){sc[e.target.id]=e.target.value;calc()}});
 
-addEventListener('change',e=>{const f=e.target;if(['hp','goal','dmg'].includes(f.id)&&num(f.value)>=0){f.value=sc[f.id]=jp(num(f.value));return}if(e.target.id==='hpno'){document.querySelectorAll('[data-keep]').forEach(d=>sc.open[d.dataset.keep]=d.open);pickHp(+e.target.value);const y=scrollY;render();scrollTo(0,y);$('#hpno').focus({preventScroll:true})}else if(e.target.id==='round'){no[K()]=+e.target.value;const y=scrollY;render();scrollTo(0,y);$('#round').focus({preventScroll:true})}});
+addEventListener('change',e=>{const f=e.target;if(['atk','def'].includes(f.dataset.d)&&num(f.value)>=0){f.value=dc[f.dataset.d]=jp(num(f.value));keepDc();return}if(['hp','goal','dmg'].includes(f.id)&&num(f.value)>=0){f.value=sc[f.id]=jp(num(f.value));return}if(e.target.id==='hpno'){document.querySelectorAll('[data-keep]').forEach(d=>sc.open[d.dataset.keep]=d.open);pickHp(+e.target.value);const y=scrollY;render();scrollTo(0,y);$('#hpno').focus({preventScroll:true})}else if(e.target.id==='round'){no[K()]=+e.target.value;const y=scrollY;render();scrollTo(0,y);$('#round').focus({preventScroll:true})}});
 
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=1b773e78','data/site.json?v=1b773e78'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=63db6970','data/site.json?v=63db6970'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=1b773e78').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=1b773e78`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=63db6970').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=63db6970`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

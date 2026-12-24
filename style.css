@@ -75,7 +75,7 @@ figure svg{display:block;touch-action:pan-y;cursor:crosshair}.ax line{stroke:var
 details#more{width:100%}#more div{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:4px}#more summary{min-height:40px;padding-top:6px;font-size:15px}
 .tab{display:none}
 @media(min-width:1000px){.zu{display:grid;grid-template-columns:250px 1fr;gap:36px;margin-top:20px}.zu .filters{position:sticky;top:76px;align-self:start;align-content:start;margin:0}.zu .filters button{padding:8px 14px}}
-@media(max-width:760px){.tab{display:grid;grid-template-columns:repeat(7,1fr);gap:0;position:fixed;inset:auto 0 0;z-index:5;background:var(--deep);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:760px){.tab{display:grid;grid-template-columns:repeat(6,1fr);gap:0;position:fixed;inset:auto 0 0;z-index:5;background:var(--deep);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tab a{display:grid;justify-items:center;gap:2px;padding:7px 0 6px;font-size:12px;line-height:1.3;border:0;border-top:3px solid transparent;margin-top:-1px}.tab a[aria-current]{border-color:var(--hot)}.tab svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 footer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
 .hitrow>span{flex:1}.hitrow>b{flex:none}
@@ -221,3 +221,4 @@ img.bn.pic{container-type:normal;height:auto;aspect-ratio:auto;border:0;backgrou
 .pA{--p:#8f96b8}.pS{--p:#e8c15a}.pSS{--p:#f279b4}.pulls .hit{box-shadow:0 0 0 2px #fff,0 0 16px 2px var(--p)}
 .gmsg{min-height:1.6em}.out small{margin-left:10px;font-size:15px;color:var(--ink);font-weight:400}.res .gsum li{grid-template-columns:1fr auto}.res .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.res button:disabled{opacity:.45}
 .etab{width:100%;max-width:640px;margin-top:18px;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.etab caption{padding-bottom:6px;font-weight:700;text-align:left}.etab :is(th,td){padding:8px;border-bottom:1px solid var(--line);text-align:right}.etab :is(th:first-child){text-align:left}.etab thead th{color:var(--dim);font-size:13px}.etab .me :is(th,td){background:#ffd98a;color:#25051a;font-weight:700}#eout li{grid-template-columns:1fr auto 6.500em}#eout li .dim{text-align:right}#pout li{grid-template-columns:1fr auto}#pout li span:last-child{display:none}
+#ga .band{padding:4px 0 26px;background:none}#ga .band:last-child{padding-bottom:6px}#ga .chips:empty{display:none}

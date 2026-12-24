@@ -23,7 +23,7 @@ const flt={q:'',attr:new Set,role:new Set,type:new Set,newest:false};
 // 順位の資料。season=季節イベ、war=殲滅戦。rows の列: 回, 順位, ギルド番号, 名前, 討伐pt, (殲滅戦のみ)1〜3日目のpt
 const X={season:null,war:null},no={season:0,war:0},KN={season:'季節イベ',war:'殲滅戦'};
 let loaded=false,gq='',full=false,showDay=false;
-const K=()=>view()==='senmetsu'?'war':view()==='guild'?gs.kind:'season';
+const K=()=>view()==='senmetsu'?'war':view()==='tools'?gs.kind:'season';
 const rounds=k=>k==='war'?S.wars:S.rounds;
 // 50位までしか資料がない回がある。90000台の番号は、過去の回との対応が不明なギルド
 const cut=(k,n)=>rounds(k).find(r=>r.no===n)?.cut||100,out=(k,n)=>cut(k,n)<100?`${cut(k,n)}位以内になし`:'圏外',nolink=id=>id>=90000;
@@ -171,7 +171,7 @@ const events=()=>{const on=S.items.filter(e=>state(e)!=='終了'),ev=sorted(on.f
 // 必要ダメージ=HP×((目標スコア÷(1+ボーナス)-20,000)÷280,000)。最大スコアは600,000
 const MAX=600000,num=v=>v.trim()===''?NaN:Number(v.normalize('NFKC').replace(/[,\s%]/g,'')),jp=n=>n.toLocaleString('ja-JP');
 const oku=n=>{const m=Math.round(n/1e4),o=Math.floor(m/1e4),r=m%1e4;return (o?o+'億':'')+(r||!o?jp(r)+'万':'')};
-const sc={no:null,hp:'',goal:jp(MAX),bonus:'50',dmg:'',tab:null,open:{tool:true,list:true,atk:false,sim:false,gev:false}};
+const sc={no:null,hp:'',goal:jp(MAX),bonus:'50',dmg:'',tab:null,open:{tool:true,list:true,atk:false,sim:false,gev:false,guild:false}};
 const LT='kagemasu-tool';try{const v=JSON.parse(localStorage.getItem(LT));if(v){sc.bonus=v.bonus??'50';Object.assign(sc.open,v.open)}}catch{}
 const keepSc=()=>{try{localStorage.setItem(LT,JSON.stringify({bonus:sc.bonus,open:sc.open}))}catch{}};
 const need=(b,g)=>Math.max(0,(g/(1+b/100)-20000)/280000);
@@ -179,7 +179,7 @@ const pickHp=n=>{sc.no=n;const h=S.hps.find(x=>x.no===n).hp;sc.hp=h?jp(h):''};
 const tools=()=>{if(sc.no==null)pickHp((S.hps.find(x=>x.hp&&state(x)!=='終了')||S.hps.find(x=>x.hp)||S.hps[0]).no);
   const x=S.hps.find(h=>h.no===sc.no),wait=S.hps.filter(h=>!h.hp&&state(h)!=='終了'&&h!==x);
   return `<section class="band"><div class="tools"><h1>便利ツール</h1><p class="dim" style="margin:8px 0 20px">見出しを押すと開いたり閉じたりします。</p>
-  <div class="links tjump"><button data-goto="tool">最大スコア計算</button><button data-goto="atk">ダメージ計算</button><button data-goto="sim">ガチャシミュレーター</button><button data-goto="gev">ガチャの期待値</button></div>
+  <div class="links tjump"><button data-goto="tool">最大スコア計算</button><button data-goto="atk">ダメージ計算</button><button data-goto="sim">ガチャシミュレーター</button><button data-goto="gev">ガチャの期待値</button><button data-goto="guild">ギルド分析</button></div>
   <details class="tool" data-keep="tool" ${sc.open.tool?'open':''}><summary><b>季節イベの最大スコア計算</b><span class="dim">最大スコア${jp(MAX)}に必要なダメージ</span></summary>
   <div class="tl"><div>
    <div class="schead">${x.img?`<img src="img/${E(x.img)}" alt="" width="400" height="163">`:''}<label>イベント<select id="hpno">${S.hps.map(h=>`<option value="${h.no}" ${h===x?'selected':''}>${E(h.event)}${h.hp?'':'(HP未確認)'}</option>`).join('')}</select></label></div>
@@ -192,7 +192,7 @@ const tools=()=>{if(sc.no==null)pickHp((S.hps.find(x=>x.hp&&state(x)!=='終了')
    <label class="mydmg">自分の与ダメージから、今のスコアを見る<input id="dmg" inputmode="numeric" placeholder="例: 200,000,000" value="${E(sc.dmg)}"></label><div id="mine"></div>
   </div></div>
   <details class="sub" data-keep="list" ${sc.open.list?'open':''}><summary>ボーナス別の早見表(0〜99%)</summary><div id="sct"></div></details>
-  <p class="dim" style="margin-top:14px">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></details>${dmgTool()}${simTool()}${evTool()}</div></section>`};
+  <p class="dim" style="margin-top:14px">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></details>${dmgTool()}${simTool()}${evTool()}${guildTool()}</div></section>`};
 const calc=()=>{const hp=num(sc.hp),g=num(sc.goal),b=num(sc.bonus),d=num(sc.dmg),o=$('#out'),t=$('#sct');if(!o)return;
   const okB=b>=0,okH=hp>0&&g>0;if(okB)$('#slide').value=b;
   if(!okH||!okB){o.innerHTML=`<p class="dim">${!okB?'スコアボーナス':hp>0?'目標スコア':'ボスのHP'}を入れると、必要なダメージが出ます。</p>`;$('#mine').innerHTML=''}
@@ -369,7 +369,7 @@ const line=(el,xs,series,o)=>{const W=el.clientWidth;if(!W)return;const H=W<520?
   g.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();const i=Math.max(0,Math.min(n-1,p+d));if(i!==p)o.on(i)}}};
 const pct=x=>x.toFixed(1)+'%',top1=n=>{const x=X[gs.kind];let m=x.top.get(n);if(m==null){m=Math.max(...x.rows.filter(r=>r[0]===n).map(r=>r[4]));x.top.set(n,m)}return m};
 const ser=()=>gs.sel.map(x=>({...x,name:gname(x.id),g:G(x.id)}));
-const charts=()=>{if(view()!=='guild'||!$('#c-rank'))return;const a=nos(),l=ser();if(pick==null||pick>=a.length)pick=a.length-1;const no=a[pick],rd=rounds(gs.kind).find(r=>r.no===no),on=i=>{pick=i;charts()};
+const charts=()=>{if(!$('#c-rank'))return;const a=nos(),l=ser();if(pick==null||pick>=a.length)pick=a.length-1;const no=a[pick],rd=rounds(gs.kind).find(r=>r.no===no),on=i=>{pick=i;charts()};
   $('#read').innerHTML=`<p><b>第${no}回</b> <span class="dim">${E(roundText(gs.kind,rd))}${rd.attr?'・有利属性 '+E(rd.attr):''}</span></p><ul>${l.map(s=>{const r=s.g.at.get(no);return `<li>${key(s.slot)}<b>${r?r[1]+'位':out(gs.kind,no)}</b><span>${E(s.name)}${r?`<span class="dim"> ${r[4].toLocaleString('ja-JP')}pt、1位の${pct(r[4]/top1(no)*100)}${r.length>5?`<br>${days(r)}`:''}</span>`:`<span class="dim"> ${cut(gs.kind,no)}位以内に記録なし</span>`}</span></li>`}).join('')}</ul>`;
   line($('#c-rank'),a.map(n=>n+'回'),l.map(s=>({...s,vals:a.map(n=>s.g.at.get(n)?.[1]??null)})),{invert:1,fmt:t=>t+'位',label:'順位の推移',pick,on});
   line($('#c-pt'),a.map(n=>n+'回'),l.map(s=>({...s,vals:a.map(n=>{const r=s.g.at.get(n);return r?r[4]/top1(n)*100:null})})),{max:100,fmt:t=>t+'%',label:'1位に対する討伐ptの割合の推移',pick,on})};
@@ -378,12 +378,15 @@ const results=()=>{const el=$('#found');if(!el)return;const w=norm(find).trim();
   const l=[...X[gs.kind].G.values()].filter(g=>g.names.some(n=>norm(n.name).includes(w))).slice(0,8);
   el.innerHTML=l.length?l.map(g=>{const h=g.names.find(n=>norm(n.name).includes(w));const on=gs.sel.some(x=>x.id===g.id);return `<button data-add="${g.id}" ${on||gs.sel.length>3?'disabled':''}><span>${E(gname(g.id))}<span class="dim">${h.name!==gname(g.id)?` 旧名「${E(h.name)}」`:''} 第${g.names[0].to}回 ${g.at.get(g.names[0].to)[1]}位${on?'、追加済み':''}</span></span></button>`}).join('')+(gs.sel.length>3?'<p class="dim">比べられるのは4つまでです。先にどれかを外してください。</p>':''):'<p class="dim">見つかりません。上位100位に入った回があるギルドだけ探せます。</p>'};
 const kinds=()=>`<div class="filters">${Object.entries(KN).map(([k,t])=>`<button data-kind="${k}" aria-pressed="${gs.kind===k}">${t}</button>`).join('')}</div>`;
-const head=l=>`<section class="band"><div><h1>ギルド分析</h1><p class="dim" style="margin:8px 0 18px">上位100位の記録から、4つまで比べられます。名前が変わったギルドも同じギルドとして追います。</p>
+const head=l=>`<section class="band"><div><p class="dim" style="margin:0 0 18px">上位100位の記録から、4つまで比べられます。名前が変わったギルドも同じギルドとして追います。</p>
   ${kinds()}
   <div class="filters">${[[12,'直近12回'],[24,'直近24回'],[0,'全期間']].map(([n,t])=>`<button data-range="${n}" aria-pressed="${gs.range===n}">${t}</button>`).join('')}</div>
   <div class="chips">${l.map(s=>`<span class="chip">${key(s.slot)}<button data-focus="${s.id}" aria-pressed="${s.id===gs.focus}">${E(s.name)}</button><button data-drop="${s.id}" aria-label="${E(s.name)}を外す">外す</button></span>`).join('')}</div>
   <label style="max-width:420px">${l.length?'比べるギルドを追加':'ギルドを選ぶ'}<input id="find" type="search" placeholder="ギルド名(旧名でも可)" value="${E(find)}"></label><div id="found"></div></div></section>`;
-const guild=()=>{if(!X[gs.kind])return `<section class="band"><div><h1 style="margin-bottom:14px">ギルド分析</h1>${kinds()}<p class="dim">${loaded?'順位を読み込めませんでした。':'順位を読み込んでいます。'}</p></div></section>`;
+// ギルド分析は便利ツールの一番下。#guild で開くと、この欄まで移動する
+const guildTool=()=>`<details class="tool" id="guild" data-keep="guild" ${sc.open.guild?'open':''}><summary><b>ギルド分析</b><span class="dim">順位の推移と、ギルド同士の比較</span></summary><div id="ga"></div></details>`;
+const drawGa=()=>{const o=$('#ga');if(!o)return;o.innerHTML=guild();charts();results()};
+const guild=()=>{if(!X[gs.kind])return `<section class="band"><div>${kinds()}<p class="dim">${loaded?'順位を読み込めませんでした。':'順位を読み込んでいます。'}</p></div></section>`;
   if(!gs.sel.length)return head([])+`<section class="band deep"><div><p>上でギルドを探して選ぶと、順位の推移のグラフと、順位が近いギルドが出ます。</p><p class="dim" style="margin-top:14px">順位表でギルド名を押しても開けます。</p><div class="links"><a class="btn" href="#season">季節イベの順位表</a><a class="btn" href="#senmetsu">殲滅戦の順位表</a></div></div></section>`;
   const a=nos(),l=ser(),f=G(gs.focus),W=gs.kind==='war',slot=l.find(s=>s.id===gs.focus).slot,rows=a.map(n=>f.at.get(n)).filter(Boolean),ranks=rows.map(r=>r[1]),lat=rounds(gs.kind)[0].no,me=f.at.get(lat),last5=ranks.slice(-5);
   const best=rows.length?rows.reduce((x,y)=>y[1]<=x[1]?y:x):null;
@@ -407,13 +410,13 @@ const war=()=>{const el=$('#war');if(!el)return;const l=Object.values(add.rankin
   line($('#c-war'),ds.map(x=>x.slice(2,7).replace('-','/')),s,{invert:1,fmt:t=>t+'位',label:'殲滅戦の順位の推移',pick:warPick,on:i=>{warPick=i;war()}})};
 const ro=new ResizeObserver(()=>{charts();war()});ro.observe(main);
 
-const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h||'home'};
+const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h==='guild'?'tools':h||'home'};
 const render=()=>{const v=view(),c=byId[v];
-  main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,guild,tools}[v]||home)();
+  main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,tools}[v]||home)();
   for(const a of document.querySelectorAll('nav a')){const k=a.hash.slice(1);if(k===(c?'chars':v)){a.setAttribute('aria-current','page');const n=a.parentElement;if(n.clientWidth)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
-  if(v==='home')tops(); if(v==='chars')grid(); if(v==='tools'){calc();calcD();drawG()} if(v==='season')board(); if(v==='senmetsu'){board();war()} if(v==='guild'){charts();results()}};
+  if(v==='home')tops(); if(v==='chars')grid(); if(v==='tools'){calc();calcD();drawG();drawGa()} if(v==='season')board(); if(v==='senmetsu'){board();war()}};
 let gridY=0,last='';
-const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;t.scrollIntoView();t.classList.add('hitmark')}};
+const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();if(location.hash==='#guild')jump='guild';const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;if(t.id==='guild')charts();t.scrollIntoView();if(t!==o)t.classList.add('hitmark')}};
 addEventListener('scroll',()=>{if(view()==='chars'&&last==='chars')go.y=scrollY},{passive:true});
 addEventListener('hashchange',go);
 dlg.addEventListener('click',e=>{if(e.target.closest('a[href^="#"]'))dlg.close()});
@@ -433,7 +436,7 @@ const edit=(col,id)=>{const cur=(id&&add[col][id])||{},t=col==='chars'?`${byId[i
     d.updated=new Date().toISOString();const c=db.collection(col);run((id?c.doc(id):c.doc()).set(d))};
   dlg.showModal()};
 
-const keep=()=>{save();const y=scrollY;render();scrollTo(0,y)};
+const keep=()=>{save();const y=scrollY;drawGa();scrollTo(0,y)};
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.goto){const t=document.querySelector(`[data-keep=${d.goto}]`);t.open=true;t.scrollIntoView({block:'start'});t.querySelector('summary').focus({preventScroll:true});return}
   if(d.gk){setK(d.gk);return}
@@ -453,7 +456,7 @@ addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;con
   else if(d.zukan){flt.q=d.zukan;flt.attr.clear();flt.role.clear();flt.type.clear();goTo('chars')}
   else if(b.id==='days'){showDay=!showDay;board();$('#days').focus({preventScroll:true})}
   else if(b.id==='full'){full=!full;board();if(!full)$('#pick').scrollIntoView()}
-  else if(d.guild){gs.kind=d.k||K();pick=null;gs.focus=+d.guild;gs.sel=[{id:+d.guild,slot:0}];save();goTo('guild')}
+  else if(d.guild){gs.kind=d.k||K();pick=null;gs.focus=+d.guild;gs.sel=[{id:+d.guild,slot:0}];save();if(b.closest('#ga'))keep();else{jump='guild';goTo('tools')}}
   else if(d.kind){gs.kind=d.kind;pick=null;keep()}
   else if(d.range){gs.range=+d.range;pick=null;keep()}
   else if(d.focus){gs.focus=+d.focus;keep()}
@@ -465,11 +468,11 @@ addEventListener('input',e=>{if(e.target.dataset.g){setG(e.target);return}if(e.t
 addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;keepG();drawEv();return}if(f.dataset.g==='st'&&num(f.value)>=0){f.value=gc.st=jp(num(f.value));keepG();return}if(f.dataset.g)return;if(f.dataset.chk){dc[f.dataset.chk]=f.checked;keepDc();calcD();return}if(['atk','def'].includes(f.dataset.d)&&num(f.value)>=0){f.value=dc[f.dataset.d]=jp(num(f.value));keepDc();return}if(['hp','goal','dmg'].includes(f.id)&&num(f.value)>=0){f.value=sc[f.id]=jp(num(f.value));return}if(e.target.id==='hpno'){document.querySelectorAll('[data-keep]').forEach(d=>sc.open[d.dataset.keep]=d.open);pickHp(+e.target.value);const y=scrollY;render();scrollTo(0,y);$('#hpno').focus({preventScroll:true})}else if(e.target.id==='round'){no[K()]=+e.target.value;const y=scrollY;render();scrollTo(0,y);$('#round').focus({preventScroll:true})}});
 
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
-const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
+const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=5139eff1','data/site.json?v=5139eff1'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=5da95d31','data/site.json?v=5da95d31'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=5139eff1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=5139eff1`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=5da95d31').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=5da95d31`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

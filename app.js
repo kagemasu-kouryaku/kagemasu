@@ -277,7 +277,7 @@ const senmetsu=()=>`<section class="band"><div><h1>魔界殲滅戦争</h1>${warD
   `;
 
 // ---- ギルド分析 ----
-const COL=['#3987e5','#d95926','#199e70','#c98500'],LS='kagemasu-guilds';
+const COL=['#3987e5','#d95926','#199e70','#c98500'],LS='kagemasu-guilds2';
 let gs={kind:'season',sel:[],focus:0,range:12},find='',pick=null;
 try{const v=JSON.parse(localStorage.getItem(LS));if(v?.sel?.length)gs={kind:'season',...v}}catch{}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(gs))}catch{}};
@@ -286,7 +286,7 @@ const other=()=>X[gs.kind==='war'?'season':'war'];
 // もう片方の資料にしかいないギルドは、名前だけ借りて記録なしとして扱う
 const G=id=>X[gs.kind].G.get(id)||{id,at:new Map,names:[],alt:other()?.G.get(id)?.names[0].name};
 const known=id=>Object.values(X).some(x=>x?.G.has(id));
-const tidy=()=>{gs.sel=gs.sel.filter(x=>known(x.id));if(!gs.sel.length)gs.sel=[{id:X[gs.kind].rows[0][2],slot:0}];if(!gs.sel.some(x=>x.id===gs.focus))gs.focus=gs.sel[0].id};
+const tidy=()=>{gs.sel=gs.sel.filter(x=>known(x.id));if(!gs.sel.some(x=>x.id===gs.focus))gs.focus=gs.sel[0]?.id??0};
 const gname=id=>{const g=G(id);return g.names[0]?.name??g.alt};
 const nos=()=>{const a=rounds(gs.kind).map(r=>r.no).sort((x,y)=>x-y);return gs.range?a.slice(-gs.range):a};
 const mark=(i,x,y,k=5)=>{const c=`fill="${COL[i]}" stroke="var(--bg)" stroke-width="2"`;return i===0?`<circle cx="${x}" cy="${y}" r="${k}" ${c}/>`:i===1?`<rect x="${x-k}" y="${y-k}" width="${2*k}" height="${2*k}" ${c}/>`:i===2?`<path d="M${x} ${y-k-1}L${x+k+1} ${y+k}H${x-k-1}Z" ${c}/>`:`<path d="M${x} ${y-k-2}L${x+k+2} ${y}L${x} ${y+k+2}L${x-k-2} ${y}Z" ${c}/>`};
@@ -314,17 +314,19 @@ const results=()=>{const el=$('#found');if(!el)return;const w=norm(find).trim();
   const l=[...X[gs.kind].G.values()].filter(g=>g.names.some(n=>norm(n.name).includes(w))).slice(0,8);
   el.innerHTML=l.length?l.map(g=>{const h=g.names.find(n=>norm(n.name).includes(w));const on=gs.sel.some(x=>x.id===g.id);return `<button data-add="${g.id}" ${on||gs.sel.length>3?'disabled':''}><span>${E(gname(g.id))}<span class="dim">${h.name!==gname(g.id)?` 旧名「${E(h.name)}」`:''} 第${g.names[0].to}回 ${g.at.get(g.names[0].to)[1]}位${on?'、追加済み':''}</span></span></button>`}).join('')+(gs.sel.length>3?'<p class="dim">比べられるのは4つまでです。先にどれかを外してください。</p>':''):'<p class="dim">見つかりません。上位100位に入った回があるギルドだけ探せます。</p>'};
 const kinds=()=>`<div class="filters">${Object.entries(KN).map(([k,t])=>`<button data-kind="${k}" aria-pressed="${gs.kind===k}">${t}</button>`).join('')}</div>`;
+const head=l=>`<section class="band"><div><h1>ギルド分析</h1><p class="dim" style="margin:8px 0 18px">上位100位の記録から、4つまで比べられます。名前が変わったギルドも同じギルドとして追います。</p>
+  ${kinds()}
+  <div class="filters">${[[12,'直近12回'],[24,'直近24回'],[0,'全期間']].map(([n,t])=>`<button data-range="${n}" aria-pressed="${gs.range===n}">${t}</button>`).join('')}</div>
+  <div class="chips">${l.map(s=>`<span class="chip">${key(s.slot)}<button data-focus="${s.id}" aria-pressed="${s.id===gs.focus}">${E(s.name)}</button><button data-drop="${s.id}" aria-label="${E(s.name)}を外す">外す</button></span>`).join('')}</div>
+  <label style="max-width:420px">${l.length?'比べるギルドを追加':'ギルドを選ぶ'}<input id="find" type="search" placeholder="ギルド名(旧名でも可)" value="${E(find)}"></label><div id="found"></div></div></section>`;
 const guild=()=>{if(!X[gs.kind])return `<section class="band"><div><h1 style="margin-bottom:14px">ギルド分析</h1>${kinds()}<p class="dim">${loaded?'順位を読み込めませんでした。':'順位を読み込んでいます。'}</p></div></section>`;
+  if(!gs.sel.length)return head([])+`<section class="band deep"><div><p>上でギルドを探して選ぶと、順位の推移のグラフと、順位が近いギルドが出ます。</p><p class="dim" style="margin-top:14px">順位表でギルド名を押しても開けます。</p><div class="links"><a class="btn" href="#season">季節イベの順位表</a><a class="btn" href="#senmetsu">殲滅戦の順位表</a></div></div></section>`;
   const a=nos(),l=ser(),f=G(gs.focus),W=gs.kind==='war',slot=l.find(s=>s.id===gs.focus).slot,rows=a.map(n=>f.at.get(n)).filter(Boolean),ranks=rows.map(r=>r[1]),lat=rounds(gs.kind)[0].no,me=f.at.get(lat),last5=ranks.slice(-5);
   const best=rows.length?rows.reduce((x,y)=>y[1]<=x[1]?y:x):null;
   const near=me?X[gs.kind].rows.filter(r=>r[0]===lat&&r[2]!==f.id&&Math.abs(r[1]-me[1])<=3):[];
   const h2h=id=>{const g=G(id);let w=0,t=0;for(const n of a){const x=f.at.get(n),y=g.at.get(n);if(x&&y&&x[1]!==y[1]){t++;if(x[1]<y[1])w++}}return t?`${w}勝${t-w}敗`:'対戦なし'};
   const attrs=W?[]:['赤','緑','黄','青','白'].map(c=>[c,a.filter(n=>S.rounds.find(r=>r.no===n).attr===c).map(n=>f.at.get(n)?.[1]).filter(Boolean)]).filter(x=>x[1].length);
-  return `<section class="band"><div><h1>ギルド分析</h1><p class="dim" style="margin:8px 0 18px">上位100位の記録から、4つまで比べられます。名前が変わったギルドも同じギルドとして追います。</p>
-  ${kinds()}
-  <div class="filters">${[[12,'直近12回'],[24,'直近24回'],[0,'全期間']].map(([n,t])=>`<button data-range="${n}" aria-pressed="${gs.range===n}">${t}</button>`).join('')}</div>
-  <div class="chips">${l.map(s=>`<span class="chip">${key(s.slot)}<button data-focus="${s.id}" aria-pressed="${s.id===gs.focus}">${E(s.name)}</button>${l.length>1?`<button data-drop="${s.id}" aria-label="${E(s.name)}を外す">外す</button>`:''}</span>`).join('')}</div>
-  <label style="max-width:420px">比べるギルドを追加<input id="find" type="search" placeholder="ギルド名(旧名でも可)" value="${E(find)}"></label><div id="found"></div></div></section>
+  return `${head(l)}
   <section class="band deep"><div><div id="read" class="read" aria-live="polite"></div><div class="charts"><figure class="wmbox">${wm(2)}<figcaption>順位の推移</figcaption><div id="c-rank"></div></figure><figure class="wmbox">${wm(2)}<figcaption>討伐ptの推移(その回の1位を100%とした割合)</figcaption><div id="c-pt"></div></figure></div><p class="dim">グラフをなぞると、その回の数字が上に出ます。線が切れている回は100位圏外です。${W?'第40回は不具合で再開催も見送られたため、グラフに入れていません。第51回は50位までの資料です。':''}討伐ptは回によって全体の水準が違うため、割合で比べています。</p></div></section>
   <section class="band"><div><h2 style="display:flex;gap:10px;align-items:center">${key(slot)}<span>${E(gname(f.id))}</span></h2>
   <div class="stats"><div><b>${me?me[1]+'位':out(gs.kind,lat)}</b><span>最新(第${lat}回)</span></div><div><b>${best?best[1]+'位':'なし'}</b><span>最高${best?`(第${best[0]}回)`:''}</span></div><div><b>${last5.length?avg(last5).toFixed(1)+'位':'なし'}</b><span>平均順位(期間内の直近${last5.length}回)</span></div><div><b>${rows.length}/${a.filter(n=>cut(gs.kind,n)===100||f.at.has(n)).length}回</b><span>100位以内</span></div></div>
@@ -389,8 +391,8 @@ addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;con
   else if(d.kind){gs.kind=d.kind;pick=null;keep()}
   else if(d.range){gs.range=+d.range;pick=null;keep()}
   else if(d.focus){gs.focus=+d.focus;keep()}
-  else if(d.drop){gs.sel=gs.sel.filter(x=>x.id!==+d.drop);if(gs.focus===+d.drop)gs.focus=gs.sel[0].id;keep()}
-  else if(d.add){const id=+d.add;if(gs.sel.length<4&&!gs.sel.some(x=>x.id===id)){gs.sel.push({id,slot:[0,1,2,3].find(i=>!gs.sel.some(x=>x.slot===i))});find='';keep()}}
+  else if(d.drop){gs.sel=gs.sel.filter(x=>x.id!==+d.drop);if(gs.focus===+d.drop)gs.focus=gs.sel[0]?.id??0;keep()}
+  else if(d.add){const id=+d.add;if(gs.sel.length<4&&!gs.sel.some(x=>x.id===id)){gs.sel.push({id,slot:[0,1,2,3].find(i=>!gs.sel.some(x=>x.slot===i))});if(gs.sel.length===1)gs.focus=id;find='';keep()}}
   else if(d.edit)edit(d.edit,d.id)});
 addEventListener('input',e=>{if(e.target.dataset.d){dc[e.target.dataset.d]=e.target.value;keepDc();calcD();calcH();return}if(e.target.matches('[data-sq]')){search(e.target.nextElementSibling,e.target.value);return}if(e.target.id==='find'){find=e.target.value;results()}else if(e.target.id==='gq'){gq=e.target.value;board()}else if(e.target.id==='q'){flt.q=e.target.value;grid()}else if(e.target.id==='slide'){$('#bonus').value=e.target.value;setB(e.target.value)}else if(e.target.id==='bonus')setB(e.target.value);else if(['hp','goal','dmg'].includes(e.target.id)){sc[e.target.id]=e.target.value;calc()}});
 
@@ -399,9 +401,9 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.chk){dc[f.dataset.ch
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='guild'||v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=5379c9d2','data/site.json?v=5379c9d2'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=2dd12fac','data/site.json?v=2dd12fac'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=5379c9d2').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=5379c9d2`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=2dd12fac').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=2dd12fac`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='guild'?render():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 }

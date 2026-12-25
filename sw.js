@@ -1,5 +1,5 @@
 // 電波がないときも前回の内容を表示するための仕組み。__V__ は public.py が更新ごとの番号に置きかえる
-const V='6f783b7a',MAIN='kagemasu-'+V,IMG='kagemasu-img';
+const V='e140ca45',MAIN='kagemasu-'+V,IMG='kagemasu-img';
 const SHELL=['./','style.css?v='+V,'app.js?v='+V,...['chars','site','season','war','perf'].map(f=>`data/${f}.json?v=${V}`)];
 addEventListener('install',e=>e.waitUntil(caches.open(MAIN).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>skipWaiting())));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(k=>k.startsWith('kagemasu-')&&k!==MAIN&&k!==IMG).map(k=>caches.delete(k)))).then(()=>clients.claim())));

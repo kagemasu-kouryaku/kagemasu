@@ -98,6 +98,7 @@ const home=()=>{
   const up=mainEv().map(([,x,,name])=>x&&name(x)),live=S.items.filter(e=>state(e)==='開催中'&&!up.includes(e.title)),isG=e=>e.type==='ガチャ';
   wall??=pickWall();
   return `<section class="hero"><div class="wall">${wall.map(c=>`<a href="#${c.id}" title="${E(c.name)} ${E(c.title)}">${face(c)}</a>`).join('')}</div><div class="txt"><h1>カゲマス攻略サイト</h1><p>情報は${E(S.asof)}時点、時刻は日本時間です。</p></div><div id="duo">${duo()}</div></section>
+  <section class="band field" id="dtop" hidden></section>
   <section class="band"><div class="two tl2">${topList('開催中のイベント',live.filter(e=>!isG(e)),'events:','開催中のイベントは登録されていません。')}${topList('開催中のガチャ',live.filter(isG),'events:gacha','開催中のガチャは登録されていません。')}</div>${shopNow().length?`<div class="shl"><div class="hl"><h2>ミツゴシ商会</h2><button class="more" data-jump="events:shop">一覧はこちら</button></div><ul class="chips">${shopNow().map(s=>`<li><button data-jump="events:s-${S.shop.indexOf(s)}">${E(s.title)}<span>${left(s)}</span></button></li>`).join('')}</ul></div>`:''}</section>
   <section class="band field"><h2>最新キャラ</h2><div class="new">${S.newChars.map(n=>card(n.id?byId[n.id]:n,(n.soon?'近日登場。':'')+n.when)).join('')}</div><div class="links"><a class="btn" href="#chars">キャラ図鑑 ${C.length}体</a></div></section>
   <section class="band"><div><h2>最新のギルド順位</h2><div id="tops"></div></div></section>
@@ -323,6 +324,22 @@ const season=()=>{const x=S.rounds.find(r=>r.no===no.season);
   return `${pickRound('season')}
   <h2 style="margin:26px 0 6px">${E(x.event)}</h2><p class="dim">${E(x.date.replaceAll('-','/'))}開始${x.attr?` ・ 有利属性 <span class="at ${E(x.attr)}">${E(x.attr)}</span>`:''}${x.chars.length?` ・ ${x.chars.map(E).join('、')}`:''}</p>
   <div id="board" style="margin-top:18px"></div><p class="dim" style="margin-top:14px">「最高順位を更新」は、100位以内の記録どうしで比べています。上位100ギルドの記録です(同点を含む)。${x.cut?`第${x.no}回は上位${x.cut}ギルドだけです。`:''}${NOTE}</p>`};
+// 殲滅戦のデイリー順位。data/daily.json の列: 回, 日, 順位, ギルド番号, 名前, 累計pt, その日のpt, 前日の順位
+// トップには、開催中と終了後3日までの間だけ、一番新しい日を出す
+let DAILY=[],dSel=null,dFull=false;
+const dayList=()=>{const no=DAILY[0]?.[0];return no?[...new Set(DAILY.filter(r=>r[0]===no).map(r=>r[1]))].sort():[]};
+const warOf=no=>S.warDates.find(w=>w.no===no);
+const dailyLive=()=>{const w=warOf(DAILY[0]?.[0]),n=Date.now();return !!w&&n>=+new Date(w.start)&&n<+new Date(w.end)+3*864e5};
+const daily=(d,n)=>{const no=DAILY[0][0],l=DAILY.filter(r=>r[0]===no&&r[1]===d),w=warOf(no),oku=v=>v.toLocaleString('ja-JP');
+  const top=l.reduce((a,r)=>r[6]>(a?.[6]??0)?r:a,null),rise=l.reduce((a,r)=>r[7]&&r[7]-r[2]>(a?a[7]-a[2]:0)?r:a,null),nm=r=>r[3]>=90000?E(r[4]):`<button class="lk" data-guild="${r[3]}" data-k="war">${E(r[4])}</button>`;
+  const fact=(t,r,v)=>r?`<li><span>${t}</span><b>${nm(r)}</b><em>${v}</em></li>`:'';
+  return `<ul class="dfacts">${fact('首位',l[0],l[1]?`2位と ${oku(l[0][5]-l[1][5])}差`:'')}${fact(`${d}日目の最高pt`,top,top?oku(top[6]):'')}${rise?fact('一番順位を上げた',rise,`${rise[7]}位から${rise[2]}位へ`):''}</ul>
+  <div class="wmbox">${wm(Math.ceil(Math.min(n,l.length)/3))}<ol class="board">${l.slice(0,n).map((r,i)=>`<li>${rk(r[2])}<div>${nm(r)}<span class="dim">${d===1?'':r[7]?move(r[2],r[7]):'前日は50位圏外'}${d>1&&r[6]!=null?` ${d}日目 ${oku(r[6])}`:''}</span></div><div class="pt"><b>${oku(r[5])}</b><span class="dim">${i?`上と ${oku(l[i-1][5]-r[5])}差`:'累計pt'}</span></div></li>`).join('')}</ol></div>`};
+const dHead=(no,d)=>{const w=warOf(no);return `第${no}回 殲滅戦 ${d}日目${d===dayList().at(-1)&&d===3?'(最終日)':''}の順位${w?`<small class="dim">${day(+new Date(w.start)+(d-1)*864e5)}</small>`:''}`};
+const dailyTop=()=>{if(!DAILY.length||!dailyLive())return'';const d=dayList().at(-1);return `<div><div class="hl dt"><h2>${dHead(DAILY[0][0],d)}</h2><button class="more" data-jump="senmetsu:daily">50位まで見る</button></div>${daily(d,5)}</div>`};
+const dailyBox=()=>{if(!DAILY.length)return'';const ds=dayList(),d=ds.includes(dSel)?dSel:ds.at(-1),n=DAILY.filter(r=>r[0]===DAILY[0][0]&&r[1]===d).length;
+  return `<div><h2>第${DAILY[0][0]}回のデイリー順位</h2><div class="dtabs">${ds.map(x=>`<button data-dday="${x}" aria-pressed="${x===d}">${x}日目</button>`).join('')}</div>${daily(d,dFull?n:10)}${n>10?`<p style="margin-top:16px"><button id="dfull">${dFull?'10位までに戻す':`${n}位まですべて表示`}</button></p>`:''}<p class="dim" style="margin-top:14px">順位は、その日までの合計ptで付けています。${NOTE}</p></div>`};
+const drawDaily=()=>{const t=$('#dtop'),b=$('#daily');if(t){t.innerHTML=dailyTop();t.hidden=!t.innerHTML}if(b){b.innerHTML=dailyBox();b.hidden=!b.innerHTML}};
 const kindNow=()=>view()==='senmetsu'?'殲滅戦':'季節イベ';
 // 追加した記録の欄は、入力できる本人か、記録があるときだけ出す
 const mine=kind=>canEdit()||Object.values(add.rankings).some(r=>r.kind===kind);
@@ -337,6 +354,7 @@ const seasonPage=()=>`<section class="band"><div><h1>季節イベのランキン
 const day=t=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(t));
 const warDates=()=>{const l=S.warDates.filter(w=>state(w)!=='終了');return `<h2 style="margin-top:22px">開催日程</h2>${l.length?`<ul class="rows wd">${l.map(w=>`<li><b>第${w.no}回</b><span>${day(w.start)}〜${day(+new Date(w.end)-1)}</span><b class="lim ${lc(w)}">${left(w)}</b></li>`).join('')}</ul>`:'<p class="dim">次回の日程はまだ発表されていません。</p>'}<p class="dim" style="margin-top:10px">対戦は20時、21時、22時、23時のどれか1時間です。<a href="https://www.shadow-garden-mog.jp/guildbattle-calendar/" target="_blank" rel="noopener">公式の日程表からGoogleカレンダーに登録</a></p>`};
 const senmetsu=()=>`<section class="band"><div><h1>魔界殲滅戦争</h1>${warDates()}${warBoss()}</div></section>
+  <section class="band" id="daily" hidden></section>
   <section class="band field"><div><h2>ギルド順位</h2><p class="dim" style="margin:-6px 0 18px">ギルド名を押すと、そのギルドの分析が開きます。</p>${pickRound('war')}<div id="board" style="margin-top:18px"></div>
   <p class="dim" style="margin-top:14px">「最高順位を更新」は、100位以内の記録どうしで比べています。3日間の合計による上位100ギルドの記録です。第51回は上位50ギルドだけです。第40回は不具合があり、再開催も見送られたため記録がありません。第50回以前の開催日は、4週間周期で計算したものです。${NOTE}</p></div></section>
   <section class="band"><div><h3>お試しバトル</h3><p style="margin-top:8px;max-width:44em">エントリー、マッチング、集計の期間(3日目を除く)に、エントリー画面の左上からボスと試しに戦えます。階層レベルやバフを変えられ、新キャラを借りて使うこともできます。</p><details class="fold"><summary>過去の階層ボスの属性(確認できた回)</summary><ul class="news">${S.warBoss.map(b=>`<li>第${b.no}回 <span class="at ${b.attr}">${b.attr}属性</span> <span class="dim">有利: ${b.adv}</span></li>`).join('')}</ul></details></div></section>
@@ -416,7 +434,7 @@ const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h==
 const render=()=>{const v=view(),c=byId[v];
   main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,tools}[v]||home)();
   for(const a of document.querySelectorAll('nav a')){const k=a.hash.slice(1);if(k===(c?'chars':v)){a.setAttribute('aria-current','page');const n=a.parentElement;if(n.clientWidth)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
-  if(v==='home')tops(); if(v==='chars')grid(); if(v==='tools'){calc();calcD();drawG();drawGa()} if(v==='season')board(); if(v==='senmetsu'){board();war()}};
+  if(v==='home'){tops();drawDaily()} if(v==='chars')grid(); if(v==='tools'){calc();calcD();drawG();drawGa()} if(v==='season')board(); if(v==='senmetsu'){board();war();drawDaily()}};
 let gridY=0,last='';
 const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();if(location.hash==='#guild')jump='guild';const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;if(t.id==='guild')charts();t.scrollIntoView();if(t!==o)t.classList.add('hitmark')}};
 addEventListener('scroll',()=>{if(view()==='chars'&&last==='chars')go.y=scrollY},{passive:true});
@@ -458,6 +476,8 @@ addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;con
   else if(d.round){const [k,n]=d.round.split(':');no[k]=+n;gq='';jump='pick';goTo(k==='war'?'senmetsu':'season')}
   else if(d.zukan){flt.q=d.zukan;flt.attr.clear();flt.role.clear();flt.type.clear();goTo('chars')}
   else if(b.id==='days'){showDay=!showDay;board();$('#days').focus({preventScroll:true})}
+  else if(b.dataset.dday){dSel=+b.dataset.dday;drawDaily();$(`[data-dday="${dSel}"]`).focus({preventScroll:true})}
+  else if(b.id==='dfull'){dFull=!dFull;drawDaily();if(!dFull)$('#daily').scrollIntoView()}
   else if(b.id==='full'){full=!full;board();if(!full)$('#pick').scrollIntoView()}
   else if(d.guild){gs.kind=d.k||K();pick=null;gs.focus=+d.guild;gs.sel=[{id:+d.guild,slot:0}];save();if(b.closest('#ga'))keep();else{jump='guild';goTo('tools')}}
   else if(d.kind){gs.kind=d.kind;pick=null;keep()}
@@ -473,10 +493,11 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=e140ca45','data/site.json?v=e140ca45'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=6953ee9b','data/site.json?v=6953ee9b'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=e140ca45').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=e140ca45`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=6953ee9b').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  fetch('data/daily.json?v=6953ee9b').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=6953ee9b`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

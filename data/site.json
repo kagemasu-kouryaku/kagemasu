@@ -1,6 +1,53 @@
 {
- "asof": "2026-12-24",
+ "asof": "2026-12-28",
  "news": [
+  {
+   "date": "12/28",
+   "pic": {
+    "img": "bn/soubi.webp",
+    "i": "coin",
+    "c": "gold"
+   },
+   "title": "装備ボックスキャンペーン開始。ブシンコイン、総力戦コイン、聖域コインが2倍。1/4 3:59まで",
+   "url": "https://www.shadow-garden-mog.jp/information/information/camp-261228-01/?from=ingame"
+  },
+  {
+   "date": "12/28",
+   "pic": {
+    "img": "bn/seiiki_y.webp",
+    "i": "gem",
+    "c": "gold"
+   },
+   "title": "「黄の聖域」が開始。1/4 3:59まで",
+   "url": "https://www.shadow-garden-mog.jp/information/information/yellowarea-261228/?from=ingame"
+  },
+  {
+   "date": "12/28",
+   "pic": {
+    "i": "pen",
+    "c": "violet"
+   },
+   "title": "公式のサポート窓口は12/30〜1/3が休み。問い合わせの返信は、いつもより時間がかかる場合がある",
+   "url": "https://www.shadow-garden-mog.jp/information/important/info-261225/?from=ingame"
+  },
+  {
+   "date": "12/25",
+   "pic": {
+    "i": "up",
+    "c": "violet"
+   },
+   "title": "アップデートノートVer5.2.0。ストライクコンボのブレイクダメージの調整と、5コンボの価値の見直しを検討中。「まとめて購入」は、前と近い流れで買えるように改善を準備中",
+   "url": "https://www.shadow-garden-mog.jp/information/important/info-261225-02/?from=ingame"
+  },
+  {
+   "date": "12/25",
+   "pic": {
+    "i": "gem",
+    "c": "green"
+   },
+   "title": "魔物討伐の魔汁グミが増量(Lv11は150個から200個、Lv7は30個から130個)。RANK4〜6の装備は、1つ下のランクの「カケラ」で合成できるように変更",
+   "url": "https://www.shadow-garden-mog.jp/information/important/info-261225-02/?from=ingame"
+  },
   {
    "date": "12/24",
    "pic": {
@@ -358,19 +405,35 @@
   },
   {
    "type": "イベント",
-   "title": "青の聖域",
+   "title": "黄の聖域",
    "pic": {
-    "img": "bn/seiiki.webp",
-    "t": "挑戦し放題|青の聖域",
+    "img": "bn/seiiki_y.webp",
+    "t": "挑戦し放題|黄の聖域",
     "i": "gem",
-    "c": "blue"
+    "c": "gold"
    },
-   "start": "2026-12-21T04:00:00+09:00",
-   "end": "2026-12-28T03:59:00+09:00",
-   "body": "スタミナ消費なし、挑戦回数無制限。黄属性中心のパーティ推奨。グループ「シャドウガーデン」対象のアーティファクトが出やすい。",
+   "start": "2026-12-28T04:00:00+09:00",
+   "end": "2027-01-04T03:59:00+09:00",
+   "body": "黄属性の敵が中心で、緑属性中心のパーティ推奨。スタミナ消費なし、挑戦回数無制限。グループ「シャドウガーデン」対象のアーティファクトが出やすい。期間中は装備ボックスキャンペーンで、聖域コインも2倍。",
    "prio": "低",
    "why": "スタミナを使わない",
-   "url": "https://www.shadow-garden-mog.jp/information/information/bluearea-261221/?from=ingame"
+   "url": "https://www.shadow-garden-mog.jp/information/information/yellowarea-261228/?from=ingame"
+  },
+  {
+   "type": "キャンペーン",
+   "title": "装備ボックスキャンペーン(コイン2倍)",
+   "pic": {
+    "img": "bn/soubi.webp",
+    "t": "コイン2倍|装備ボックス",
+    "i": "coin",
+    "c": "gold"
+   },
+   "start": "2026-12-28T04:00:00+09:00",
+   "end": "2027-01-04T03:59:00+09:00",
+   "body": "ブシンコイン、総力戦コイン、聖域コインの獲得枚数が2倍。アイテムショップに装備ボックスも追加。開始前にたまっていたタイム報酬と、プレイヤーコインは対象外。",
+   "prio": "中",
+   "why": "装備とカケラをまとめて集められる",
+   "url": "https://www.shadow-garden-mog.jp/information/information/camp-261228-01/?from=ingame"
   },
   {
    "type": "キャンペーン",
@@ -1219,6 +1282,10 @@
   }
  ],
  "log": [
+  {
+   "date": "2026-12-28",
+   "text": "黄の聖域、装備ボックスキャンペーン、アップデートノートVer5.2.0の内容を追加。"
+  },
   {
    "date": "2026-12-25",
    "text": "殲滅戦のデイリー順位を追加。合計と単日の順位、前日からの変動、上との差を表示。開催中はトップにも表示。"

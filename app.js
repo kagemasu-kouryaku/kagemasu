@@ -60,6 +60,7 @@ const search=(el,q)=>{const w=norm(q).split(/\s+/).filter(Boolean);if(!w.length)
   const ok=(...t)=>{const h=norm(t.join(' '));return w.every(x=>h.includes(x))};
   const c=C.filter(c=>ok(c.name,c.title,c.attr,c.role));
   const ev=[...S.items.filter(e=>ok(e.title,e.type)).map(e=>({t:e.title,d:`${e.type}、${left(e)}`,a:`data-jump="events:e-${S.items.indexOf(e)}"`})),
+    ...(ok('公式の課金サイト ストア 幻魔石 購入')?[{t:'公式の課金サイト',d:'幻魔石をおまけ付きで買える',a:'data-jump="events:shop"'}]:[]),
     ...shopNow().filter(s=>ok(s.title,'ミツゴシ商会 ショップ',...(s.items||s.rows).map(x=>x[0]))).map(s=>({t:s.title,d:`ミツゴシ商会、${left(s)}`,a:`data-jump="events:s-${S.shop.indexOf(s)}"`})),
     ...S.bosses.filter(b=>(b.kind!=='殲滅戦'||warLive(b))&&ok(b.event,b.kind,'ボス')).map(b=>({t:b.event,d:`ボス情報、${left(b)}`,a:`data-jump="${b.kind==='殲滅戦'?'senmetsu':'events'}:b-${b.id}"`})),
     ...S.rounds.filter(x=>ok(x.event,'第'+x.no+'回','季節イベ')).map(x=>({t:x.event,d:`季節イベ第${x.no}回の順位、${x.date.replaceAll('-','/')}`,a:`data-round="season:${x.no}"`})),
@@ -99,7 +100,7 @@ const home=()=>{
   wall??=pickWall();
   return `<section class="hero"><div class="wall">${wall.map(c=>`<a href="#${c.id}" title="${E(c.name)} ${E(c.title)}">${face(c)}</a>`).join('')}</div><div class="txt"><h1>カゲマス攻略サイト</h1><p>情報は${E(S.asof)}時点、時刻は日本時間です。</p></div><div id="duo">${duo()}</div></section>
   <section class="band field" id="dtop" hidden></section>
-  <section class="band"><div class="two tl2">${topList('開催中のイベント',live.filter(e=>!isG(e)),'events:','開催中のイベントは登録されていません。')}${topList('開催中のガチャ',live.filter(isG),'events:gacha','開催中のガチャは登録されていません。')}</div>${shopNow().length?`<div class="shl"><div class="hl"><h2>ミツゴシ商会</h2><button class="more" data-jump="events:shop">一覧はこちら</button></div><ul class="chips">${shopNow().map(s=>`<li><button data-jump="events:s-${S.shop.indexOf(s)}">${E(s.title)}<span>${left(s)}</span></button></li>`).join('')}</ul></div>`:''}<p class="stl"><a href="${STORE.url}" target="_blank" rel="noopener">公式の課金サイト</a></p></section>
+  <section class="band"><div class="two tl2">${topList('開催中のイベント',live.filter(e=>!isG(e)),'events:','開催中のイベントは登録されていません。')}${topList('開催中のガチャ',live.filter(isG),'events:gacha','開催中のガチャは登録されていません。')}</div><div class="shl"><div class="hl"><h2>ミツゴシ商会</h2><button class="more" data-jump="events:shop">一覧はこちら</button></div>${storeBox()}${shopNow().length?`<ul class="chips">${shopNow().map(s=>`<li><button data-jump="events:s-${S.shop.indexOf(s)}">${E(s.title)}<span>${left(s)}</span></button></li>`).join('')}</ul>`:''}</div></section>
   <section class="band field"><h2>最新キャラ</h2><div class="new">${S.newChars.map(n=>card(n.id?byId[n.id]:n,(n.soon?'近日登場。':'')+n.when)).join('')}</div><div class="links"><a class="btn" href="#chars">キャラ図鑑 ${C.length}体</a></div></section>
   <section class="band"><div><h2>最新のギルド順位</h2><div id="tops"></div></div></section>
   <section class="band deep"><div class="two"><div><h2>最新のお知らせ</h2><ul class="news">${S.news.slice(0,6).map(newsLi).join('')}</ul>${S.news.length>6?`<details><summary>以前のお知らせ</summary><ul class="news">${S.news.slice(6).map(newsLi).join('')}</ul></details>`:''}</div>
@@ -161,7 +162,7 @@ const boss=b=>{const a=add.bosses[b.id]||{},v=k=>a[k]||b[k],hp=v('hp'),at=v('att
   ${canEdit()?`<div class="links"><button data-edit="bosses" data-id="${b.id}">ボス情報を入力</button></div>`:''}</article>`};
 // 公式の課金サイト(本人の希望 2026-12-29)。ミツゴシ商会の欄に置く。sale は表示が消える日時つきの一言
 const STORE={url:'https://store.shadow-garden-mog.jp/',sale:'松・竹・梅の幻魔石セールなどは12/31 23:59まで。',until:'2026-12-31T23:59:59+09:00'};
-const storeBox=()=>`<a class="store" href="${STORE.url}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="${PIC.gem}"/></svg><span><b>公式の課金サイトを開く</b><span class="dim">幻魔石をおまけ付きで買えます。ゲームで連携したアカウントでログインします。DMM GAMES版では使えません。${Date.now()<+new Date(STORE.until)?STORE.sale:''}</span></span></a>`;
+const storeBox=()=>`<a class="store" href="${STORE.url}" target="_blank" rel="noopener"><img src="img/bn/store.webp" alt="" width="720" height="575" loading="lazy"><span class="sx"><small>公式ストア</small><b>幻魔石をおまけ付きで買える課金サイト</b><span class="dim">ゲームで連携したアカウントでログインします。DMM GAMES版では使えません。</span>${Date.now()<+new Date(STORE.until)?`<span class="sale">${STORE.sale}</span>`:''}<span class="sb">課金サイトを開く</span></span></a>`;
 // ミツゴシ商会。items は [品名,個数]、cols と rows は比較表、extra は [見出し,[[品名,個数]]]
 const goods=l=>`<ul class="goods">${l.map(([n,q])=>`<li><span>${E(n)}</span><b>${E(q)}</b></li>`).join('')}</ul>`;
 const shopCard=s=>`<article class="shop" id="s-${S.shop.indexOf(s)}">${banner(s.pic)}<h3>${E(s.title)}</h3><div class="when">${span(s)}<span class="lim ${lc(s)}">${left(s)}</span></div><p class="buy">購入 <b>${E(s.limit)}</b>まで</p>
@@ -504,11 +505,11 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=46f19e9a','data/site.json?v=46f19e9a'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=72386cdb','data/site.json?v=72386cdb'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=46f19e9a').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  fetch('data/daily.json?v=46f19e9a').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=46f19e9a`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=72386cdb').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  fetch('data/daily.json?v=72386cdb').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=72386cdb`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

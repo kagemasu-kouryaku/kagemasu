@@ -93,7 +93,7 @@ details#past{margin-top:22px}
 /* 文字の色 */
 :root{--n:#ffd98a;--up:#74e8b4;--dn:#9fb8ff;--st:#f29bff;--k1:#ff7da6;--k2:#b9a2ff;--k3:#74e8b4;--k4:#ffd98a}
 h1{color:#fff}h2{color:var(--moon)}
-.n{color:var(--n);font-variant-numeric:tabular-nums}.up{color:var(--up)}.dn{color:var(--dn)}.st{color:var(--st)}.ko{color:var(--moon)}.tm{color:var(--dim);font-weight:400;font-size:.9em}
+.n{color:var(--n);font-variant-numeric:tabular-nums}.up{color:var(--up)}.dn{color:var(--dn)}.st{color:var(--st)}.ko{color:var(--moon)}.tm{display:inline-block;margin:0 3px;padding:0 7px;border:1px solid #6fd3e6;border-radius:6px;background:#103744;color:#c4f3fd;font-size:.88em;font-weight:700;line-height:1.55;font-variant-numeric:tabular-nums}.tm.cd{border-color:#8d84a8;border-style:dashed;background:none;color:#d8d2ea}.nb{white-space:nowrap}.ef{display:block}.ef+.ef{margin-top:5px}
 .df{background:#ffd98a26;border-radius:4px;padding:0 3px}
 .legend{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;margin:0 0 14px}
 .白{--a:#fff}

@@ -137,7 +137,7 @@ const detail=c=>{const a=add.chars[c.id]||{};
   const row=([k,l])=>a[k]?`<dt>${l}</dt><dd>${E(a[k])}</dd>`:'',P=PF[c.id];
   return `<section class="band"><div><p><a href="#chars">キャラ図鑑へ戻る</a></p><div class="detail ${c.attr}" style="margin-top:18px"><div>${face(c,'div')}</div><div><h1>${E(c.name)}</h1><p style="font-size:19px">${E(c.title)}</p>
   <p style="margin-top:10px"><span class="at ${c.attr}">${c.attr}属性</span> <span class="rl">${role(c.role)}</span></p>
-  <p class="dim" style="margin-top:6px">${E(c.type)} ・ 初期レア度${E(c.rarity)} ・ ${c.date?E(c.date.replaceAll('-','/'))+' 実装':'実装日は要確認'}${c.out?' ・ '+E(c.out.replaceAll('-','/'))+'から恒常落ち':''}${c.ssplus?' ・ SS+魔道具あり':c.ssnext?' ・ SS+魔道具は実装予定':''}</p>${P?`<p class="dim" style="margin-top:6px">${P.group.map(E).join('、')} ・ ポジション ${P.at}</p>`:''}
+  <p class="dim" style="margin-top:6px">${E(c.type)} ・ 初期レア度${E(c.rarity)} ・ ${c.date?E(c.date.replaceAll('-','/'))+(new Date(c.date+'T00:00:00+09:00')>Date.now()?' 実装予定':' 実装'):'実装日は要確認'}${c.out?' ・ '+E(c.out.replaceAll('-','/'))+'から恒常落ち':''}${c.ssplus?' ・ SS+魔道具あり':c.ssnext?' ・ SS+魔道具は実装予定':''}</p>${P?`<p class="dim" style="margin-top:6px">${P.group.map(E).join('、')} ・ ポジション ${P.at}</p>`:''}
   <dl>${c.point?`<dt>性能の要点</dt><dd>${hl(c.point)}</dd><dt>使い道</dt><dd>${E(c.use)}</dd>`:''}${F.map(row).join('')}</dl>${P?perf(P):`<p class="dim" style="margin-top:18px">${pfDone?'性能を読み込めませんでした。':'性能を読み込んでいます。'}</p>`}
   ${canEdit()?`<div class="links"><button data-edit="chars" data-id="${c.id}">メモを入力</button></div>`:''}</div></div></div></section>`};
 
@@ -516,12 +516,12 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=ee37a31d','data/site.json?v=ee37a31d'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=1cbc584d','data/site.json?v=1cbc584d'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=ee37a31d').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  fetch('data/live.json?v=ee37a31d').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
-  fetch('data/daily.json?v=ee37a31d').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=ee37a31d`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=1cbc584d').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  fetch('data/live.json?v=1cbc584d').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
+  fetch('data/daily.json?v=1cbc584d').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=1cbc584d`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

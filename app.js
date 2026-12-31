@@ -353,6 +353,14 @@ const dailyTop=()=>{if(!DAILY.length||!dailyLive())return'';const d=dayList().at
 const dailyBox=()=>{if(!DAILY.length)return'';const ds=dayList(),d=ds.includes(dSel)?dSel:ds.at(-1),n=DAILY.filter(r=>r[0]===DAILY[0][0]&&r[1]===d).length;
   return `<div><h2>第${DAILY[0][0]}回のデイリー順位</h2><div class="dtabs">${ds.map(x=>`<button data-dday="${x}" aria-pressed="${x===d}">${x}日目</button>`).join('')}</div>${daily(d,dFull?n:10)}${n>10?`<p style="margin-top:16px"><button id="dfull">${dFull?'10位までに戻す':`${n}位まですべて表示`}</button></p>`:''}<p class="dim" style="margin-top:14px">合計の順位は、その日までのptの合計です。単日の順位は、その日の合計50位以内のギルドの中で付けています。${NOTE}</p></div>`};
 const drawDaily=()=>{const t=$('#dtop'),b=$('#daily');if(t){t.innerHTML=dailyTop();t.hidden=!t.innerHTML}if(b){b.innerHTML=dailyBox();b.hidden=!b.innerHTML}};
+// 季節イベの途中順位。data/live.json の rows: 順位, ギルド番号, 名前, pt, 前回の最終順位, 同名あり, 前に撮ったときの順位, 前に撮ったときのpt。最終順位が入ると消える
+let LIVE=null,lFull=false;
+const liveBox=()=>{if(!LIVE||LIVE.no<=S.rounds[0].no)return'';const l=LIVE.rows,J=v=>v.toLocaleString('ja-JP'),n=lFull?l.length:10,t=x=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(x)),p=LIVE.no-1;
+  const nm=r=>r[1]>=90000?E(r[2]):`<button class="lk" data-guild="${r[1]}" data-k="season">${E(r[2])}</button>`,rise=l.reduce((a,r)=>r[4]&&r[4]-r[0]>(a?a[4]-a[0]:0)?r:a,null),grow=l.reduce((a,r)=>r[7]!=null&&r[3]-r[7]>(a?a[3]-a[7]:0)?r:a,null),fact=(h,r,v)=>r?`<li><span>${h}</span><b>${nm(r)}</b><em>${v}</em></li>`:'';
+  return `<div><div class="hl dt"><h2>第${LIVE.no}回の途中順位<small class="dim">${t(LIVE.at)}時点</small></h2></div><ul class="dfacts">${fact('首位',l[0],`2位と ${J(l[0][3]-l[1][3])}差`)}${fact('前回から一番上げた',rise,rise?`${rise[4]}位から${rise[0]}位へ`:'')}${fact('前の記録から一番伸ばした',grow,grow?`+${J(grow[3]-grow[7])}`:'')}</ul>
+  <div class="wmbox">${wm(Math.ceil(n/3))}<ol class="board day">${l.slice(0,n).map((r,i)=>`<li>${rk(r[0])}<div>${nm(r)}<span class="dim ds"><span>${r[4]?`${mv(r[0],r[4])} (前回${r[4]}位)`:r[5]?'同じ名前のギルドがあり、前回の順位は不明':r[1]===99999?'過去の回との対応は不明(改名か新規)':'前回は100位圏外'}</span>${r[7]!=null?`<span>前の記録より <b class="dl up">+${J(r[3]-r[7])}</b></span>`:''}</span></div><div class="pt"><b>${J(r[3])}</b><span class="dim">${i?`上と ${J(l[i-1][3]-r[3])}差`:'討伐pt'}</span></div></li>`).join('')}</ol></div>
+  <p style="margin-top:16px"><button id="lfull">${lFull?'10位までに戻す':`${l.at(-1)[0]}位まですべて表示`}</button></p><p class="dim" style="margin-top:14px">開催中の記録で、最終結果ではありません。「前回」は第${p}回の最終順位です。${NOTE}</p></div>`};
+const drawLive=()=>{const b=$('#live');if(b){b.innerHTML=liveBox();b.hidden=!b.innerHTML}};
 const kindNow=()=>view()==='senmetsu'?'殲滅戦':'季節イベ';
 // 追加した記録の欄は、入力できる本人か、記録があるときだけ出す
 const mine=kind=>canEdit()||Object.values(add.rankings).some(r=>r.kind===kind);
@@ -362,7 +370,7 @@ const records=kind=>{const l=Object.entries(add.rankings).filter(([,r])=>r.kind=
   return `${l.length?`<div class="scroll"><table class="stack"><thead><tr>${T.map(t=>`<th>${t[0]}</th>`).join('')}${canEdit()?'<th></th>':''}</tr></thead><tbody>${l.map(([id,r])=>`<tr>${T.map(([n,k])=>`<td data-l="${n}">${E(cell(r,k))}</td>`).join('')}${canEdit()?`<td data-l=""><button data-edit="rankings" data-id="${E(id)}">編集</button></td>`:''}</tr>`).join('')}</tbody></table></div>`
   :`<div class="empty"><h3>追加した記録はまだありません</h3><p>${dbState==='wait'?'保存済みの記録を読み込んでいます。':dbState==='none'?'保存済みの記録を読み込めませんでした。claude.aiにログインして開くと表示されます。':kind==='殲滅戦'?'成績表にない回の順位を追加できます。同じギルド名で2回分以上たまると、推移のグラフも出ます。':'成績表にない回の順位を追加できます。'}</p></div>`}
   ${canEdit()?'<div class="links"><button class="pri" data-edit="rankings">順位を追加</button></div>':''}`};
-const seasonPage=()=>`<section class="band"><div><h1>季節イベのランキング</h1><div class="links" style="margin:12px 0 18px"><a class="btn" href="#tools">最大スコアの計算は便利ツールへ</a></div><p class="dim" style="margin:0 0 20px">ギルド名を押すと、そのギルドの分析が開きます。</p>${season()}</div></section>`;
+const seasonPage=()=>`<section class="band" id="live" hidden></section><section class="band"><div><h1>季節イベのランキング</h1><div class="links" style="margin:12px 0 18px"><a class="btn" href="#tools">最大スコアの計算は便利ツールへ</a></div><p class="dim" style="margin:0 0 20px">ギルド名を押すと、そのギルドの分析が開きます。</p>${season()}</div></section>`;
 // 殲滅戦の日程。公式の日程カレンダーから。終わった回は自動で消える
 const day=t=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(t));
 const warDates=()=>{const l=S.warDates.filter(w=>state(w)!=='終了');return `<h2 style="margin-top:22px">開催日程</h2>${l.length?`<ul class="rows wd">${l.map(w=>`<li><b>第${w.no}回</b><span>${day(w.start)}〜${day(+new Date(w.end)-1)}</span><b class="lim ${lc(w)}">${left(w)}</b></li>`).join('')}</ul>`:'<p class="dim">次回の日程はまだ発表されていません。</p>'}<p class="dim" style="margin-top:10px">対戦は20時、21時、22時、23時のどれか1時間です。<a href="https://www.shadow-garden-mog.jp/guildbattle-calendar/" target="_blank" rel="noopener">公式の日程表からGoogleカレンダーに登録</a></p>`};
@@ -447,7 +455,7 @@ const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h==
 const render=()=>{const v=view(),c=byId[v];
   main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,tools}[v]||home)();
   for(const a of document.querySelectorAll('nav a')){const k=a.hash.slice(1);if(k===(c?'chars':v)){a.setAttribute('aria-current','page');const n=a.parentElement;if(n.clientWidth)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
-  if(v==='home'){tops();drawDaily()} if(v==='chars')grid(); if(v==='tools'){calc();calcD();drawG();drawGa()} if(v==='season')board(); if(v==='senmetsu'){board();war();drawDaily()}};
+  if(v==='home'){tops();drawDaily()} if(v==='chars')grid(); if(v==='tools'){calc();calcD();drawG();drawGa()} if(v==='season'){board();drawLive()} if(v==='senmetsu'){board();war();drawDaily()}};
 let gridY=0,last='';
 const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();if(location.hash==='#guild')jump='guild';const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;if(t.id==='guild')charts();t.scrollIntoView();if(t!==o)t.classList.add('hitmark')}};
 addEventListener('scroll',()=>{if(view()==='chars'&&last==='chars')go.y=scrollY},{passive:true});
@@ -491,6 +499,7 @@ addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;con
   else if(b.id==='days'){showDay=!showDay;board();$('#days').focus({preventScroll:true})}
   else if(b.dataset.dday){dSel=+b.dataset.dday;drawDaily();$(`[data-dday="${dSel}"]`).focus({preventScroll:true})}
   else if(b.dataset.dby){const box=b.closest('#dtop,#daily');dBy=b.dataset.dby;drawDaily();box.querySelector(`[data-dby="${dBy}"]`).focus({preventScroll:true})}
+  else if(b.id==='lfull'){lFull=!lFull;drawLive();if(!lFull)$('#live').scrollIntoView()}
   else if(b.id==='dfull'){dFull=!dFull;drawDaily();if(!dFull)$('#daily').scrollIntoView()}
   else if(b.id==='full'){full=!full;board();if(!full)$('#pick').scrollIntoView()}
   else if(d.guild){gs.kind=d.k||K();pick=null;gs.focus=+d.guild;gs.sel=[{id:+d.guild,slot:0}];save();if(b.closest('#ga'))keep();else{jump='guild';goTo('tools')}}
@@ -507,11 +516,12 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=5dc83351','data/site.json?v=5dc83351'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=359a08e1','data/site.json?v=359a08e1'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=5dc83351').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  fetch('data/daily.json?v=5dc83351').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=5dc83351`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=359a08e1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  fetch('data/live.json?v=359a08e1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
+  fetch('data/daily.json?v=359a08e1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=359a08e1`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

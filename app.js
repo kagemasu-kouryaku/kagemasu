@@ -331,7 +331,7 @@ const season=()=>{const x=S.rounds.find(r=>r.no===no.season);
   <h2 style="margin:26px 0 6px">${E(x.event)}</h2><p class="dim">${E(x.date.replaceAll('-','/'))}開始${x.attr?` ・ 有利属性 <span class="at ${E(x.attr)}">${E(x.attr)}</span>`:''}${x.chars.length?` ・ ${x.chars.map(E).join('、')}`:''}</p>
   <div id="board" style="margin-top:18px"></div><p class="dim" style="margin-top:14px">「最高順位を更新」は、100位以内の記録どうしで比べています。上位100ギルドの記録です(同点を含む)。${x.cut?`第${x.no}回は上位${x.cut}ギルドだけです。`:''}${NOTE}</p>`};
 // 殲滅戦のデイリー順位。data/daily.json の列: 回, 日, 順位, ギルド番号, 名前, 累計pt, 単日pt, 前の順位(1日目は前回の最終順位), 単日の順位, 前日の単日の順位, 前日の単日pt
-// トップには、開催中と終了の翌日までの間だけ、一番新しい日を出す
+// トップと殲滅戦のページに、開催中と終了の翌日までの間だけ出す(本人 2026-12-31)
 let DAILY=[],dSel=null,dFull=false,dBy='sum';
 const dayList=()=>{const no=DAILY[0]?.[0];return no?[...new Set(DAILY.filter(r=>r[0]===no).map(r=>r[1]))].sort():[]};
 const warOf=no=>S.warDates.find(w=>w.no===no);
@@ -350,16 +350,16 @@ const daily=(d,n)=>{const no=DAILY[0][0],l=DAILY.filter(r=>r[0]===no&&r[1]===d),
   <div class="wmbox">${wm(Math.ceil(Math.min(n,l.length)/3))}<ol class="board day">${o.slice(0,n).map((r,i)=>`<li>${rk(by==='day'?r[8]:r[2])}<div>${nm(r)}<span class="dim ds">${sub(r)}</span></div><div class="pt"><b>${J(main(r))}</b><span class="dim">${i?`上と ${J(main(o[i-1])-main(r))}差`:by==='day'?'単日pt':'合計pt'}</span></div></li>`).join('')}</ol></div>`};
 const dHead=(no,d)=>{const w=warOf(no);return `第${no}回 殲滅戦 <span style="white-space:nowrap">${d}日目${d===dayList().at(-1)&&d===3?'(最終日)':''}の順位</span>${w?`<small class="dim">${day(+new Date(w.start)+(d-1)*864e5)}</small>`:''}`};
 const dailyTop=()=>{if(!DAILY.length||!dailyLive())return'';const d=dayList().at(-1);return `<div><div class="hl dt"><h2>${dHead(DAILY[0][0],d)}</h2><button class="more" data-jump="senmetsu:daily">50位まで見る</button></div>${daily(d,5)}</div>`};
-const dailyBox=()=>{if(!DAILY.length)return'';const ds=dayList(),d=ds.includes(dSel)?dSel:ds.at(-1),n=DAILY.filter(r=>r[0]===DAILY[0][0]&&r[1]===d).length;
+const dailyBox=()=>{if(!DAILY.length||!dailyLive())return'';const ds=dayList(),d=ds.includes(dSel)?dSel:ds.at(-1),n=DAILY.filter(r=>r[0]===DAILY[0][0]&&r[1]===d).length;
   return `<div><h2>第${DAILY[0][0]}回のデイリー順位</h2><div class="dtabs">${ds.map(x=>`<button data-dday="${x}" aria-pressed="${x===d}">${x}日目</button>`).join('')}</div>${daily(d,dFull?n:10)}${n>10?`<p style="margin-top:16px"><button id="dfull">${dFull?'10位までに戻す':`${n}位まですべて表示`}</button></p>`:''}<p class="dim" style="margin-top:14px">合計の順位は、その日までのptの合計です。単日の順位は、その日の合計50位以内のギルドの中で付けています。${NOTE}</p></div>`};
 const drawDaily=()=>{const t=$('#dtop'),b=$('#daily');if(t){t.innerHTML=dailyTop();t.hidden=!t.innerHTML}if(b){b.innerHTML=dailyBox();b.hidden=!b.innerHTML}};
-// 季節イベの途中順位。data/live.json の rows: 順位, ギルド番号, 名前, pt, 前回の最終順位, 同名あり, 前に撮ったときの順位, 前に撮ったときのpt。最終順位が入ると消える
+// 季節イベの最終結果の枠。終了から7日間だけ出す。data/live.json の rows: 順位, ギルド番号, 名前, pt, 前回の最終順位, 同名あり, 前回の最終pt
 let LIVE=null,lFull=false;
-const liveBox=()=>{if(!LIVE||LIVE.no<=S.rounds[0].no)return'';const l=LIVE.rows,J=v=>v.toLocaleString('ja-JP'),n=lFull?l.length:10,t=x=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(x)),p=LIVE.no-1;
-  const nm=r=>r[1]>=90000?E(r[2]):`<button class="lk" data-guild="${r[1]}" data-k="season">${E(r[2])}</button>`,rise=l.reduce((a,r)=>r[4]&&r[4]-r[0]>(a?a[4]-a[0]:0)?r:a,null),grow=l.reduce((a,r)=>r[7]!=null&&r[3]-r[7]>(a?a[3]-a[7]:0)?r:a,null),fact=(h,r,v)=>r?`<li><span>${h}</span><b>${nm(r)}</b><em>${v}</em></li>`:'';
-  return `<div><div class="hl dt"><h2>第${LIVE.no}回の途中順位<small class="dim">${t(LIVE.at)}時点</small></h2></div><ul class="dfacts">${fact('首位',l[0],`2位と ${J(l[0][3]-l[1][3])}差`)}${fact('前回から一番上げた',rise,rise?`${rise[4]}位から${rise[0]}位へ`:'')}${fact('前の記録から一番伸ばした',grow,grow?`+${J(grow[3]-grow[7])}`:'')}</ul>
-  <div class="wmbox">${wm(Math.ceil(n/3))}<ol class="board day">${l.slice(0,n).map((r,i)=>`<li>${rk(r[0])}<div>${nm(r)}<span class="dim ds"><span>${r[4]?`${mv(r[0],r[4])} (前回${r[4]}位)`:r[5]?'同じ名前のギルドがあり、前回の順位は不明':r[1]===99999?'過去の回との対応は不明(改名か新規)':'前回は100位圏外'}</span>${r[7]!=null?`<span>前の記録より <b class="dl up">+${J(r[3]-r[7])}</b></span>`:''}</span></div><div class="pt"><b>${J(r[3])}</b><span class="dim">${i?`上と ${J(l[i-1][3]-r[3])}差`:'討伐pt'}</span></div></li>`).join('')}</ol></div>
-  <p style="margin-top:16px"><button id="lfull">${lFull?'10位までに戻す':`${l.at(-1)[0]}位まですべて表示`}</button></p><p class="dim" style="margin-top:14px">開催中の記録で、最終結果ではありません。「前回」は第${p}回の最終順位です。${NOTE}</p></div>`};
+const liveBox=()=>{if(!LIVE||Date.now()<+new Date(LIVE.end)||Date.now()>=+new Date(LIVE.end)+7*864e5)return'';const l=LIVE.rows,J=v=>v.toLocaleString('ja-JP'),n=lFull?l.length:10,x=S.rounds.find(r=>r.no===LIVE.no);
+  const nm=r=>r[1]>=90000?E(r[2]):`<button class="lk" data-guild="${r[1]}" data-k="season">${E(r[2])}</button>`,rise=l.reduce((a,r)=>r[4]&&r[4]-r[0]>(a?a[4]-a[0]:0)?r:a,null),grow=l.reduce((a,r)=>r[6]!=null&&r[3]-r[6]>(a?a[3]-a[6]:0)?r:a,null),fact=(h,r,v)=>r?`<li><span>${h}</span><b>${nm(r)}</b><em>${v}</em></li>`:'';
+  return `<div><div class="hl dt"><h2><span style="white-space:nowrap">第${LIVE.no}回の最終結果</span><small class="dim">${x?E(x.event):''}</small></h2></div><ul class="dfacts">${fact('首位',l[0],`2位と ${J(l[0][3]-l[1][3])}差`)}${fact('一番順位を上げた',rise,rise?`前回${rise[4]}位から${rise[0]}位へ`:'')}${fact('ptを一番伸ばした',grow,grow?`前回より +${J(grow[3]-grow[6])}`:'')}</ul>
+  <div class="wmbox">${wm(Math.ceil(n/3))}<ol class="board day">${l.slice(0,n).map((r,i)=>`<li>${rk(r[0])}<div>${nm(r)}<span class="dim ds"><span>${r[4]?`${mv(r[0],r[4])} (前回${r[4]}位)`:r[5]?'同じ名前のギルドがあり、前回の順位は不明':r[1]>=90000?E(S.gnote[r[1]]||'過去の回との対応は不明(改名か新規)'):'前回は100位圏外'}</span>${r[6]!=null?`<span>前回より <b class="dl ${r[3]>r[6]?'up':r[3]<r[6]?'dn':''}">${sgn(r[3]-r[6])}</b></span>`:''}</span></div><div class="pt"><b>${J(r[3])}</b><span class="dim">${i?`上と ${J(l[i-1][3]-r[3])}差`:'討伐pt'}</span></div></li>`).join('')}</ol></div>
+  <p style="margin-top:16px"><button id="lfull">${lFull?'10位までに戻す':`${l.at(-1)[0]}位まですべて表示`}</button></p><p class="dim" style="margin-top:14px">「前回」は第${LIVE.no-1}回の最終結果です。ptは回ごとにボスのHPなどが違うので、伸びは目安です。${NOTE}</p></div>`};
 const drawLive=()=>{const b=$('#live');if(b){b.innerHTML=liveBox();b.hidden=!b.innerHTML}};
 const kindNow=()=>view()==='senmetsu'?'殲滅戦':'季節イベ';
 // 追加した記録の欄は、入力できる本人か、記録があるときだけ出す
@@ -516,12 +516,12 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=359a08e1','data/site.json?v=359a08e1'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=a6dda7c1','data/site.json?v=a6dda7c1'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=359a08e1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  fetch('data/live.json?v=359a08e1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
-  fetch('data/daily.json?v=359a08e1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=359a08e1`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=a6dda7c1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  fetch('data/live.json?v=a6dda7c1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
+  fetch('data/daily.json?v=a6dda7c1').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=a6dda7c1`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

@@ -164,7 +164,7 @@ const boss=b=>{const a=add.bosses[b.id]||{},v=k=>a[k]||b[k],hp=v('hp'),at=v('att
   ${b.kind==='季節イベ'&&live||b.sum?`<div class="links">${b.kind==='季節イベ'&&live?'<a class="btn" href="#tools">最大スコアに必要なダメージを計算</a>':''}${b.sum?`<button class="more" data-sum="${b.id}">まとめ画像を見る</button>`:''}</div>`:''}
   ${canEdit()?`<div class="links"><button data-edit="bosses" data-id="${b.id}">ボス情報を入力</button></div>`:''}</article>`};
 // 公式の課金サイト(本人の希望 2026-12-29)。ミツゴシ商会の欄に置く。sale は表示が消える日時つきの一言
-const STORE={url:'https://store.shadow-garden-mog.jp/',sale:'松・竹・梅の幻魔石セールなどは12/31 23:59まで。',until:'2026-12-31T23:59:59+09:00'};
+const STORE={url:'https://store.shadow-garden-mog.jp/',sale:'正月限定でバーガーが3倍のバリューパックは1/31 23:59まで。',until:'2027-01-31T23:59:59+09:00'};
 const storeBox=()=>`<a class="store" href="${STORE.url}" target="_blank" rel="noopener"><img src="img/bn/store.webp" alt="" width="720" height="575" loading="lazy"><span class="sx"><small>公式ストア</small><b>幻魔石をおまけ付きで買える課金サイト</b><span class="dim">ゲームで連携したアカウントでログインします。DMM GAMES版では使えません。</span>${Date.now()<+new Date(STORE.until)?`<span class="sale">${STORE.sale}</span>`:''}<span class="sb">課金サイトを開く</span></span></a>`;
 // トップ用の小さい版(本人の希望 2026-12-29)
 const storeMini=()=>`<a class="stm" href="${STORE.url}" target="_blank" rel="noopener"><img src="img/bn/store.webp" alt="" width="720" height="575" loading="lazy"><span><b>公式の課金サイト</b><span class="dim">幻魔石がおまけ付き</span></span><span class="sb">開く</span></a>`;
@@ -519,12 +519,12 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=ac933b73','data/site.json?v=ac933b73'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=b8e02b9f','data/site.json?v=b8e02b9f'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=ac933b73').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  fetch('data/live.json?v=ac933b73').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
-  fetch('data/daily.json?v=ac933b73').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=ac933b73`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=b8e02b9f').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  fetch('data/live.json?v=b8e02b9f').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
+  fetch('data/daily.json?v=b8e02b9f').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=b8e02b9f`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

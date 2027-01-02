@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dlg');
 const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 文章の色付け。数値=n、上がる効果=up、下がる効果=dn、状態異常=st、固有の効果=ko、時間=tm、属性=at
 const AIL='出血|毒|挑発|気絶|業火|暗闇|スロウ|封印|魅了|睡眠|凍結|麻痺';
-const HL=new RegExp(`(?<q>「[^」]+」)|(?<tm>\\((?:(?:再発動)?\\d+秒|永続|最大\\d+秒間?)\\)|(?<![\\d〜＋])\\d+秒間)|(?<n>\\d[\\d,.・]*(?:[〜%・]*[\\d,.]+)*(?:%|万|倍|枚|個))|(?<up>(?<!ピック)アップ|(?<!SP)上昇|回復|カット|シールド)|(?<dn>ダウン|解除)|(?<at>[赤緑黄青](?=属性|\\d人|の味方|と[赤緑黄青]の))|(?<st>${AIL})`,'g');
+const HL=new RegExp(`(?<q>「[^」]+」)|(?<tm>\\((?:(?:再発動)?\\d+秒|永続|最大\\d+秒間?)\\)|(?<![\\d〜＋])\\d+秒間)|(?<n>\\d[\\d,.・]*(?:[〜%・]*[\\d,.]+)*(?:%|万|倍|枚|個))|(?<up>(?<!ピック)アップ(?!デート)|(?<!SP)上昇|回復|カット|シールド)|(?<dn>ダウン|解除)|(?<at>[赤緑黄青](?=属性|\\d人|の味方|と[赤緑黄青]の))|(?<st>${AIL})`,'g');
 // 秒数は札にして「15秒間」「再発動まで10秒」と書く。sk は図鑑の性能用で、効果ごとに行を分ける
 const tmx=v=>{const x=v.replace(/[()]/g,'');return x.startsWith('再発動')?'再発動まで'+x.slice(3):/秒$/.test(x)?x+'間':x};
 const sk=(t,old)=>{const l=[];let d=0,j=0;for(let i=0;i<t.length;i++){if(t[i]==='(')d++;else if(t[i]===')'&&!--d&&/\((?:\d+秒|永続|最大\d+秒間?)\)$/.test(t.slice(0,i+1))&&/[、。 ]/.test(t[i+1]||'')){l.push(t.slice(j,i+1));j=i+2}}if(j<t.length)l.push(t.slice(j));return l.length<2?hl(t,old):l.map(x=>`<span class="ef">${hl(x.trim(),old)}</span>`).join('')};
@@ -42,9 +42,9 @@ const face=(c,tag='span')=>{
 const card=(c,sub)=>`<a class="c ${c.attr||''}" ${c.id?`href="#${c.id}"`:''}>${face(c)}<b>${E(c.name)}</b><span>${E(c.title)}</span>${c.attr||c.role?`<br><span class="meta">${c.attr?`<b class="at ${c.attr}">${c.attr}</b>`:''}${role(c.role)}</span>`:''}${sub?`<br><span>${E(sub)}</span>`:''}</a>`;
 const jst=(s,t=true)=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',...(t?{hour:'numeric',minute:'2-digit'}:{})}).format(new Date(s));
 const state=e=>{const n=Date.now();return e.start&&n<+new Date(e.start)?'予定':n>+new Date(e.end)?'終了':'開催中'};
-const left=e=>{const s=state(e);if(s==='終了')return'終了';const h=(new Date(s==='予定'?e.start:e.end)-Date.now())/36e5;return (s==='予定'?'開始まで':'残り')+(h>=48?Math.floor(h/24)+'日':h>=1?Math.floor(h)+'時間':'1時間未満')};
+const left=e=>{const s=state(e);if(s==='終了')return'終了';if(s==='開催中'&&!e.end)return'開催中';const h=(new Date(s==='予定'?e.start:e.end)-Date.now())/36e5;return (s==='予定'?'開始まで':'残り')+(h>=48?Math.floor(h/24)+'日':h>=1?Math.floor(h)+'時間':'1時間未満')};
 const lc=e=>{const s=state(e);return s==='予定'?'soon':s==='終了'?'end':new Date(e.end)-Date.now()<3*864e5?'left hurry':'left'};
-const span=e=>`${e.start?jst(e.start):E(e.startText)}〜${jst(e.end)}`;
+const span=e=>`${e.start?jst(e.start):E(e.startText)}〜${e.end?jst(e.end):E(e.endText)}`;
 // 項目の横に置く画像。img は公式の告知画像を縮小したもの(img/bn/)。ないときは、キャラの顔か線画と文字で組み立てる
 // pic: img=画像、t=文字(|で2行)、f=キャラ、i=線画、c=色
 const PIC={coin:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7l1.5 3.4 3.5.4-2.600 2.400.7 3.600L12 15l-3.100 1.800.7-3.600L7 10.800l3.500-.4z',bag:'M5 9h14l1 12H4zM8 9c0-7 8-7 8 0M9 14l3 3 3-3',up:'M12 3l7 7h-4v5H9v-5H5zM6 19h12',pen:'M5 3h10l4 4v14H5zM8 9h7M8 13h7M8 17h4',gem:'M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11-3-6z',sword:'M20 3l-1 5L9 18l-3-3L16 5zM4 13l7 7M3 21l4-4',ticket:'M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4zM15 7v10',star:'M12 2l2.500 7.500L22 12l-7.500 2.500L12 22l-2.500-7.500L2 12l7.500-2.500z',flag:'M6 22V3M6 4h13l-3 4 3 4H6',crown:'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16',play:'M3 5h18v14H3zM10 9l5 3-5 3z',tool:'M14 7a4 4 0 015-4l-2 3 1 2 3-1a4 4 0 01-5 4L8 20a2 2 0 01-3-3z'};
@@ -53,7 +53,7 @@ const banner=p=>!p?'':p.img?`<img class="bn pic" src="img/${E(p.img)}" alt="" lo
 const thumb=p=>!p?'':p.img?`<img class="th" src="img/${E(p.img)}" alt="" loading="lazy">`:`<span class="th t-${p.c}" aria-hidden="true">${art({...p,f:p.f?.slice(0,1)})}</span>`;
 const item=e=>`<article class="ev" id="e-${S.items.indexOf(e)}">${banner(e.pic)}<div class="hd"><h3>${E(e.title)}</h3><div class="when">${span(e)}<span class="lim ${lc(e)}">${left(e)}</span></div></div><div class="tx"><p>${hl(e.body)}</p><p class="why"><span class="pr ${e.prio}">優先度 ${e.prio}</span>${E(e.why)}</p>${e.chars||e.x||e.url?`<p class="go">${(e.chars||[]).map(i=>`<a href="#${i}">${E(byId[i].name)}の性能</a>`).join('')}${e.url||e.x?`<a href="${E(e.url||'https://x.com/ShadowgardenMoG/status/'+e.x)}" target="_blank" rel="noopener">公式の告知</a>`:''}</p>`:''}</div></article>`;
 // 優先度の高い順、同じなら終わりが近い順
-const sorted=l=>[...l].sort((a,b)=>(PR[a.prio]??0)-(PR[b.prio]??0)||new Date(a.end)-new Date(b.end));
+const sorted=l=>[...l].sort((a,b)=>(PR[a.prio]??0)-(PR[b.prio]??0)||new Date(a.end||'2099')-new Date(b.end||'2099'));
 const list=(l,none)=>l.length?l.map(item).join(''):`<p class="dim">${none}</p>`;
 const canEdit=()=>db&&owner;
 
@@ -92,7 +92,7 @@ const duo=()=>mainEv().map(([k,x,to,name])=>{if(!x)return `<div class="mc"><span
 setInterval(()=>{const el=$('#duo');if(el)el.innerHTML=duo()},60000);
 // トップに出す数。恒常のガチャは後ろに回す
 const TOPN=3,PR={高:0,中:1,低:2},always=e=>/プレミアムガチャ|恒常/.test(e.title);
-const pickTop=l=>[...l].sort((a,b)=>(state(a)==='予定')-(state(b)==='予定')||always(a)-always(b)||PR[a.prio]-PR[b.prio]||new Date(a.end)-new Date(b.end)).slice(0,TOPN);
+const pickTop=l=>[...l].sort((a,b)=>(state(a)==='予定')-(state(b)==='予定')||always(a)-always(b)||PR[a.prio]-PR[b.prio]||new Date(a.end||'2099')-new Date(b.end||'2099')).slice(0,TOPN);
 const topList=(t,l,to,none)=>`<div><div class="hl"><h2>${t}</h2><button class="more" data-jump="${to}">一覧はこちら</button></div>${l.length?`<ul class="rows">${pickTop(l).map(row).join('')}</ul>`:`<p class="dim">${none}</p>`}</div>`;
 // トップに並べるキャラ。トップを開くたびに選び直す
 let wall=null;const pickWall=()=>{const a=C.filter(c=>c.img!=null);for(let i=0;i<12&&i<a.length;i++){const j=i+Math.floor(Math.random()*(a.length-i));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,12)};
@@ -519,12 +519,12 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=b8e02b9f','data/site.json?v=b8e02b9f'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=dc4eb854','data/site.json?v=dc4eb854'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=b8e02b9f').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  fetch('data/live.json?v=b8e02b9f').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
-  fetch('data/daily.json?v=b8e02b9f').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=b8e02b9f`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=dc4eb854').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  fetch('data/live.json?v=dc4eb854').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
+  fetch('data/daily.json?v=dc4eb854').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=dc4eb854`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----

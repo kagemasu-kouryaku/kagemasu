@@ -183,7 +183,7 @@ const events=()=>{const on=S.items.filter(e=>state(e)!=='終了'),ev=sorted(on.f
 // 必要ダメージ=HP×((目標スコア÷(1+ボーナス)-20,000)÷280,000)。最大スコアは600,000
 const MAX=600000,num=v=>v.trim()===''?NaN:Number(v.normalize('NFKC').replace(/[,\s%]/g,'')),jp=n=>n.toLocaleString('ja-JP');
 const oku=n=>{const m=Math.round(n/1e4),o=Math.floor(m/1e4),r=m%1e4;return (o?o+'億':'')+(r||!o?jp(r)+'万':'')};
-const sc={no:null,hp:'',goal:jp(MAX),bonus:'50',dmg:'',tab:null,open:{tool:true,list:true,atk:false,sim:false,gev:false,guild:false}};
+const sc={no:null,hp:'',goal:jp(MAX),bonus:'50',dmg:'',tab:null,open:{tool:true,list:true,own:false,atk:false,sim:false,gev:false,guild:false}};
 const LT='kagemasu-tool';try{const v=JSON.parse(localStorage.getItem(LT));if(v){sc.bonus=v.bonus??'50';Object.assign(sc.open,v.open)}}catch{}
 const keepSc=()=>{try{localStorage.setItem(LT,JSON.stringify({bonus:sc.bonus,open:sc.open}))}catch{}};
 const need=(b,g)=>Math.max(0,(g/(1+b/100)-20000)/280000);
@@ -191,7 +191,7 @@ const pickHp=n=>{sc.no=n;const h=S.hps.find(x=>x.no===n).hp;sc.hp=h?jp(h):''};
 const tools=()=>{if(sc.no==null)pickHp((S.hps.find(x=>x.hp&&state(x)!=='終了')||S.hps.find(x=>x.hp)||S.hps[0]).no);
   const x=S.hps.find(h=>h.no===sc.no),wait=S.hps.filter(h=>!h.hp&&state(h)!=='終了'&&h!==x);
   return `<section class="band"><div class="tools"><h1>便利ツール</h1><p class="dim" style="margin:8px 0 20px">見出しを押すと開いたり閉じたりします。</p>
-  <div class="links tjump"><button data-goto="tool">最大スコア計算</button><button data-goto="atk">ダメージ計算</button><button data-goto="sim">ガチャシミュレーター</button><button data-goto="gev">ガチャの期待値</button><button data-goto="guild">ギルド分析</button></div>
+  <div class="links tjump"><button data-goto="tool">最大スコア計算</button><button data-goto="own">手持ちチェック表</button><button data-goto="atk">ダメージ計算</button><button data-goto="sim">ガチャシミュレーター</button><button data-goto="gev">ガチャの期待値</button><button data-goto="guild">ギルド分析</button></div>
   <details class="tool" data-keep="tool" ${sc.open.tool?'open':''}><summary><b>季節イベの最大スコア計算</b><span class="dim">最大スコア${jp(MAX)}に必要なダメージ</span></summary>
   <div class="tl"><div>
    <div class="schead">${x.img?`<img src="img/${E(x.img)}" alt="" width="400" height="163">`:''}<label>イベント<select id="hpno">${S.hps.map(h=>`<option value="${h.no}" ${h===x?'selected':''}>${E(h.event)}${h.hp?'':'(HP未確認)'}</option>`).join('')}</select></label></div>
@@ -204,7 +204,7 @@ const tools=()=>{if(sc.no==null)pickHp((S.hps.find(x=>x.hp&&state(x)!=='終了')
    <label class="mydmg">自分の与ダメージから、今のスコアを見る<input id="dmg" inputmode="numeric" placeholder="例: 200,000,000" value="${E(sc.dmg)}"></label><div id="mine"></div>
   </div></div>
   <details class="sub" data-keep="list" ${sc.open.list?'open':''}><summary>ボーナス別の早見表(0〜99%)</summary><div id="sct"></div></details>
-  <p class="dim" style="margin-top:14px">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></details>${dmgTool()}${simTool()}${evTool()}${guildTool()}</div></section>`};
+  <p class="dim" style="margin-top:14px">スコア=(20,000+280,000×与ダメージ÷HP)×(1+ボーナス)。${NOTE}</p></details>${ownTool()}${dmgTool()}${simTool()}${evTool()}${guildTool()}</div></section>`};
 const calc=()=>{const hp=num(sc.hp),g=num(sc.goal),b=num(sc.bonus),d=num(sc.dmg),o=$('#out'),t=$('#sct');if(!o)return;
   const okB=b>=0,okH=hp>0&&g>0;if(okB)$('#slide').value=b;
   if(!okH||!okB){o.innerHTML=`<p class="dim">${!okB?'スコアボーナス':hp>0?'目標スコア':'ボスのHP'}を入れると、必要なダメージが出ます。</p>`;$('#mine').innerHTML=''}
@@ -218,6 +218,38 @@ const calc=()=>{const hp=num(sc.hp),g=num(sc.goal),b=num(sc.bonus),d=num(sc.dmg)
   t.innerHTML=`<div class="sctabs" role="group" aria-label="表に出すボーナス">${[0,1,2,3,4].map(i=>`<button class="g${i}" data-sct="${i}" aria-pressed="${i===tab}">${i*20}〜${i*20+19}</button>`).join('')}</div><div class="sct">${[0,1,2,3,4].map(i=>`<table class="g${i} ${i===tab?'on':''}"><thead><tr class="gh"><th colspan="3">${i*20}〜${i*20+19}%</th></tr><tr><th>ボーナス</th><th>必要ダメージ</th><th>HP比</th></tr></thead><tbody>${Array.from({length:20},(_,k)=>i*20+k).map(k=>`<tr class="${okB&&Math.floor(b)===k?'me':''}"><th>${k}%</th><td>${jp(Math.ceil(hp*need(k,g)-1e-6))}</td><td>${(need(k,g)*100).toFixed(2)}%</td></tr>`).join('')}</tbody></table>`).join('')}</div>`};
 const setB=v=>{sc.bonus=String(v);sc.tab=null;keepSc();calc()};
 addEventListener('toggle',e=>{const k=e.target.dataset?.keep;if(k){sc.open[k]=e.target.open;keepSc()}},true);
+
+// ---- 便利ツール: 手持ちチェック表 ----
+// 点数は [0凸,1凸,…,完凸]。未所持は0点。変わったら OWND の日付と一緒に直す
+const OWND='2026/12/25',OWN={
+赤:{c006:['アキシャ',3,3.4,3.8,4,4.1,5],c186:['シャドロラ',3,3.2,3.4,4.2,4.3,5],c122:['魔人クレア',3.2,3.4,3.6,3.8,4.3,5],c189:['イプイタ',2.5,2.8,3.3,3.5,3.7,4],c175:['Fユキメ',2.5,2.7,3,3.4,3.6,4],c106:['水着イータ',1,1.2,1.4,2.6,2.8,3],c183:['魔人フレイヤ',1.5,1.7,2.2,2.5,2.8,3],c141:['アイドルローズ',1.2,1.2,2.2,2.2,2.5,2.5],c129:['アイドルアレク',1,1.3,1.5,1.8,2.3,2.5],c082:['中華イプ',.5,.7,1,1.4,1.6,2],c179:['魔人オリヴィエ',.5,.8,1.5,1.7,1.8,2],c166:['外典ウィク',.8,1,1.2,1.6,1.7,2],c178:['オリヴィエ',.5,1,1.2,1.4,1.6,2],c156:['赤ベア子',.5,.5,.5,.5,.5,1],c158:['アンネローゼ',.5,1,1,1,1,1]},
+緑:{c187:['ゼルタ',3.5,3.7,4.4,4.6,4.8,5],c027:['バニファ',2.5,2.8,3.1,3.5,3.7,4.5],c012:['魔人シャドウ',2.3,2.6,3.1,3.4,3.7,4],c093:['魔人ゼータ',2.2,2.5,2.7,3.2,3.4,4],c102:['悪夢イータ',2.5,2.9,3.3,3.5,3.7,4],c111:['正月イータ',2,2.2,2.4,2.6,2.9,3.5],c097:['アイドルゼータ',2,2.2,2.4,2.8,3,3.5],c014:['最優アルファ',1.8,2.1,2.5,2.7,2.8,3],c090:['正月ゼータ',1.5,1.7,1.9,2.3,2.6,3],c182:['フレイヤ',1.2,1.4,1.6,2.1,2.3,2.5],c109:['外典イータ',1.2,1.4,1.7,2.1,2.3,2.5],c043:['アイドルベータ',1.3,1.5,1.7,2.1,2.3,2.5],c167:['正月ウィク',1,1.2,1.5,1.9,2.2,2.5],c079:['魔人イプ',1,1.2,1.4,1.6,1.8,2.5],c011:['正月シャドウ',1.4,1.5,1.9,2.1,2.3,2.5],c010:['緑シャドウ',1.3,1.5,1.7,2.1,2.2,2.5]},
+黄:{c188:['シャドファ',3,3.2,3.5,4.2,4.3,5],c042:['白ベータ',2.5,2.8,3.1,3.4,3.5,4],c026:['外典アルファ',2,2.2,2.5,3,3.2,3.5],c165:['魔人ウィク',2,2.3,2.6,2.9,3.1,3.5],c078:['クリイプ',1.5,1.7,1.9,3,3.2,3.5],c096:['白ゼータ',2.3,2.4,2.6,3,3.2,3.5],c025:['魔人アルファ',1.5,1.7,2.1,2.5,2.8,3],c028:['パジャファ',1.8,2,2.2,2.7,2.8,3],c044:['メイドベータ',1.5,1.7,1.9,2.6,2.8,3],c052:['魔人ガンマ',1,1.2,1.6,1.9,2.1,2.5],c094:['外典ゼータ',1,1.2,1.4,1.6,1.8,2.5],c101:['Fイータ',1,1.4,1.7,2,2.2,2.5],c132:['メイドアレクシア',.9,1,1.2,1.6,1.8,2],c140:['Fローズ',1,1.1,1.5,1.6,1.8,2],c104:['ハロイータ',1,1,1,1,1,1]},
+青:{c185:['イプべ',3.5,3.7,4.2,4.4,4.6,5],c181:['魔人リリ',3.2,3.5,3.9,4.2,4.5,5],c108:['魔人イータ',2.5,3,3.3,3.8,4.1,4.5],c153:['制服アウロラ',1.5,1.7,2,2.3,2.4,3],c041:['制服ベータ',1.8,2,2.3,2.6,2.8,3],c054:['制服ガンマ',1.5,1.7,1.9,2.3,2.7,3],c105:['制服イータ',1,1.2,1.5,2.3,2.5,3],c063:['制服デルタ',2.5,2.8,2.9,3.2,3.5,4],c066:['メイドデルタ',2.5,2.6,2.8,3.1,3.2,3.5],c069:['緻密イプ',1.5,1.7,2.4,2.6,2.8,3],c091:['水着ゼータ',1.5,1.8,2.1,2.3,2.5,3],c143:['魔人ローズ',1,1.3,1.8,2,2.2,2.5],c045:['Fガンマ',.7,1,1.3,1.4,1.5,2],c001:['青シャドウ',.9,1.2,1.4,1.6,1.8,2]}};
+const LO='kagemasu-own',ow={tab:'赤',v:{},arm:false};
+try{const v=JSON.parse(localStorage.getItem(LO));if(v){if(OWN[v.tab])ow.tab=v.tab;for(const g of Object.values(OWN))for(const id in g){const n=v.v?.[id];if(Number.isInteger(n)&&n>=0&&n<=5)ow.v[id]=n}}}catch{}
+const keepO=()=>{try{localStorage.setItem(LO,JSON.stringify({tab:ow.tab,v:ow.v}))}catch{}};
+// 青の制服のセットボーナス(各+1)
+const SEIF=['c153','c041','c054','c105','c063'],
+ setBo=(id,v)=>{const h=x=>v[x]!=null;if(!h(id))return 0;
+  if(id==='c041'||id==='c153')return +['c041','c153','c063','c054'].every(h);
+  if(id==='c054')return +(h('c063')&&SEIF.filter(h).length>=3);
+  return id==='c105'?+h('c063'):0};
+const owPt=(k,id,v)=>v[id]==null?0:OWN[k][id][v[id]+1]+setBo(id,v);
+const owSum=(k,v)=>Math.round(Object.keys(OWN[k]).reduce((a,id)=>a+owPt(k,id,v),0)*10)/10;
+const FULLV=Object.fromEntries(Object.values(OWN).flatMap(g=>Object.keys(g).map(id=>[id,5])));
+const ownTool=()=>`<details class="tool" data-keep="own" ${sc.open.own?'open':''}><summary><b>手持ちチェック表</b><span class="dim">凸数を選ぶと、色ごとの戦力が出る</span></summary><div id="own"></div>
+  <p class="dim" style="margin-top:14px">点数は${OWND}時点の目安です。未所持は0点、平均戦力は4色の割合の平均です。入力した内容は、この端末のブラウザにだけ保存されます。${NOTE}</p></details>`;
+const drawO=()=>{const o=$('#own');if(!o)return;const ks=Object.keys(OWN),k=ow.tab,
+  R=Object.fromEntries(ks.map(q=>{const s=owSum(q,ow.v),f=owSum(q,FULLV);return [q,{s,f,p:s/f*100}]})),g=Object.entries(OWN[k]),has=g.filter(([id])=>ow.v[id]!=null).length;
+  o.style.setProperty('--ot',(document.querySelector('header')?.offsetHeight||0)+'px');
+  o.innerHTML=`<div class="owt"><p><span class="dim">平均戦力</span> <b class="n">${(ks.reduce((a,q)=>a+R[q].p,0)/4).toFixed(2)}%</b></p>
+   <div class="owk" role="group" aria-label="色">${ks.map(q=>`<button class="${q}" data-ot="${q}" aria-pressed="${q===k}"><b>${q}</b><span>${R[q].p.toFixed(1)}%</span><i><u style="width:${R[q].p}%"></u></i><small>${R[q].s} / ${R[q].f}</small></button>`).join('')}</div></div>
+  <p class="owh"><b>${k}</b> ${g.length}体中${has}体を所持</p>
+  <div class="owl ${k}">${g.map(([id,a])=>{const c=byId[id],n=ow.v[id],b=setBo(id,ow.v);return `<div class="owr${n==null?' non':''}"><a href="#${id}" tabindex="-1">${face(c)}</a><div><p><b>${a[0]}</b><span class="owp"><b>${Math.round(owPt(k,id,ow.v)*10)/10}</b>点${b?'<em>セット+1</em>':''}</span></p><small class="dim">${E(c.title)}</small></div>
+    <div class="owb" role="group" aria-label="${a[0]}の凸数">${['未所持',0,1,2,3,4,5].map((t,i)=>`<button data-oc="${id}" data-on="${i-1}" aria-pressed="${(n??-1)===i-1}"${i?` aria-label="${i===6?'完凸':t+'凸'}"`:''}>${i===6?'完':t}</button>`).join('')}</div></div>`}).join('')}</div>
+  ${k==='青'?'<p class="dim">制服のキャラは、そろえるとセットボーナスが付きます。アウロラとベータは、デルタとガンマも含めた4体がそろうと各+1点。ガンマは、デルタを含む制服3体以上で+1点。イータは、デルタがいると+1点です。</p>':''}
+  <div class="links"><button data-oreset="1">${ow.arm?'もう一度押すと、4色とも未所持に戻ります':'全部未所持に戻す'}</button></div>`};
 
 // ---- 便利ツール: ダメージ計算 ----
 // (攻撃力×攻撃バフ×属性-敵防御力×防御バフ)×与ダメ×被ダメ×スキル倍率×クリティカル×乱数。同じ枠のバフは足し算
@@ -458,7 +490,7 @@ const view=()=>{const h=location.hash.slice(1);return h==='ranking'?'season':h==
 const render=()=>{const v=view(),c=byId[v];
   main.innerHTML=c?detail(c):({home,chars,events,season:seasonPage,senmetsu,tools}[v]||home)();
   for(const a of document.querySelectorAll('nav a')){const k=a.hash.slice(1);if(k===(c?'chars':v)){a.setAttribute('aria-current','page');const n=a.parentElement;if(n.clientWidth)n.scrollLeft+=a.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-a.offsetWidth)/2}else a.removeAttribute('aria-current')}
-  if(v==='home'){tops();drawDaily()} if(v==='chars')grid(); if(v==='tools'){calc();calcD();drawG();drawGa()} if(v==='season'){board();drawLive()} if(v==='senmetsu'){board();war();drawDaily()}};
+  if(v==='home'){tops();drawDaily()} if(v==='chars')grid(); if(v==='tools'){calc();drawO();calcD();drawG();drawGa()} if(v==='season'){board();drawLive()} if(v==='senmetsu'){board();war();drawDaily()}};
 let gridY=0,last='';
 const go=()=>{if(view()==='home'&&last!=='home')wall=null;if(dlg.open)dlg.close();if(last==='chars')gridY=go.y||0;render();scrollTo(0,view()==='chars'?gridY:0);last=view();if(location.hash==='#guild')jump='guild';const t=jump&&document.getElementById(jump);jump='';if(t){const o=t.closest('details');if(o)o.open=true;if(t.id==='guild')charts();t.scrollIntoView();if(t!==o)t.classList.add('hitmark')}};
 addEventListener('scroll',()=>{if(view()==='chars'&&last==='chars')go.y=scrollY},{passive:true});
@@ -484,6 +516,8 @@ const keep=()=>{save();const y=scrollY;drawGa();scrollTo(0,y)};
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.goto){const t=document.querySelector(`[data-keep=${d.goto}]`);t.open=true;t.scrollIntoView({block:'start'});t.querySelector('summary').focus({preventScroll:true});return}
   if(d.sum){const x=S.bosses.find(q=>q.id===d.sum);dlg.innerHTML=`<img class="sumimg" src="img/${E(x.sum[0])}" width="${x.sum[1]}" height="${x.sum[2]}" alt="${E(x.event)}のボスとスコアのまとめ画像"><p class="dim">画像を長押し(PCは右クリック)すると保存できます。</p><div class="links"><button id="cancel">閉じる</button></div>`;$('#cancel').onclick=()=>dlg.close();dlg.showModal();dlg.scrollTop=0;return}
+  if(d.ot||d.oc||d.oreset){const y=scrollY;let q;if(d.ot){ow.tab=d.ot;q=`[data-ot="${d.ot}"]`}else if(d.oc){+d.on<0?delete ow.v[d.oc]:ow.v[d.oc]=+d.on;q=`[data-oc="${d.oc}"][data-on="${d.on}"]`}else{if(ow.arm)ow.v={};q='[data-oreset]'}
+    ow.arm=!!d.oreset&&!ow.arm;keepO();drawO();scrollTo(0,y);main.querySelector(q)?.focus({preventScroll:true});return}
   if(d.gk){setK(d.gk);return}
   if(d.gp){if(d.gp==='reset'){clearSim();drawSim()}else if(d.gp==='swap')swap();else doPull(d.gp);return}
   if(d.at){dc.at=d.at;for(const x of b.parentElement.children)x.setAttribute('aria-pressed',x===b);keepDc();calcD();return}
@@ -519,12 +553,12 @@ addEventListener('change',e=>{const f=e.target;if(f.dataset.gx){gc.ex=f.checked;
 // db の内容が変わったときは、入力中の画面を壊さない範囲で描き直す
 const soft=()=>{const v=view();if(v==='home')return;if(v==='chars'){grid();return}if(v==='tools')return;if((v==='season'||v==='senmetsu')&&document.activeElement?.matches('#gq,#round'))return;const y=scrollY;render();scrollTo(0,y)};
 (async()=>{try{
-  [C,S]=await Promise.all(['data/chars.json?v=dc4eb854','data/site.json?v=dc4eb854'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
+  [C,S]=await Promise.all(['data/chars.json?v=47fa136b','data/site.json?v=47fa136b'].map(async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.json()}));
   byId=Object.fromEntries(C.map(c=>[c.id,c]));no.season=S.rounds[0].no;no.war=S.wars[0].no;go();
-  fetch('data/perf.json?v=dc4eb854').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
-  fetch('data/live.json?v=dc4eb854').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
-  fetch('data/daily.json?v=dc4eb854').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
-  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=dc4eb854`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
+  fetch('data/perf.json?v=47fa136b').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>Object.assign(PF,j)).catch(()=>{}).then(()=>{pfDone=true;const v=view();if(v==='chars'){if(flt.q)grid()}else if(byId[v]||/c\d{3}/.test(v))soft()});
+  fetch('data/live.json?v=47fa136b').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{LIVE=j;drawLive()}).catch(()=>{});
+  fetch('data/daily.json?v=47fa136b').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DAILY=j;drawDaily()}).catch(()=>{});
+  Promise.all(Object.keys(X).map(k=>fetch(`data/${k}.json?v=47fa136b`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{X[k]=index(j)}).catch(()=>{}))).then(()=>{loaded=true;if(X[gs.kind])tidy();view()==='tools'?drawGa():view()==='home'?tops():board()});
 }catch(e){main.innerHTML='<p class="band">データを読み込めませんでした。ページを開き直してください。</p>'}})();
 
 // ---- アプリのように使う(PWA) ----
